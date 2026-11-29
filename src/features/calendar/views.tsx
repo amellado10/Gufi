@@ -152,12 +152,12 @@ export function Agenda({ days, byDay, today }: { days: string[]; byDay: Map<stri
               return (
                 <li key={item.id}>
                   <ItemLink item={item} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-muted sm:flex-nowrap">
-                    <span className="tabular w-36 shrink-0 text-[13px] text-muted-foreground">{item.time ?? "All day"}</span>
+                    <span className="tabular shrink-0 text-[13px] text-muted-foreground sm:w-36">{item.time ?? "All day"}</span>
                     <span className={`inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[11.5px] font-semibold ${s.chip}`}>
                       <s.icon aria-hidden className="size-3.5" />
                       {item.kindLabel}
                     </span>
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
                       <span className="block truncate text-sm font-semibold">
                         {item.title}
                         {item.isPrivate && <Lock aria-label="Private" className="ml-1 inline size-3.5 text-muted-foreground" />}

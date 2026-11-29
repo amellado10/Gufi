@@ -42,7 +42,7 @@ export function GoogleCard({ google, timeZone, isAdmin }: { google: GoogleCalend
       return (
         <div className={wrap}>
           {icon}
-          <p className="flex-1 text-muted-foreground">
+          <p className="min-w-60 flex-1 text-muted-foreground">
             <span className="font-semibold text-foreground">Google Calendar: not set up yet.</span>{" "}
             {isAdmin ? "Add the Google keys to the environment (see docs/setup.md) to let everyone connect their calendar." : "An admin needs to finish the setup first."}
           </p>
@@ -52,7 +52,7 @@ export function GoogleCard({ google, timeZone, isAdmin }: { google: GoogleCalend
       return (
         <div className={wrap}>
           {icon}
-          <p className="flex-1 text-muted-foreground">
+          <p className="min-w-60 flex-1 text-muted-foreground">
             <span className="font-semibold text-foreground">See your Google Calendar here.</span> Read-only: Güfi OS can&apos;t change your events, and only you see them.
           </p>
           <ConnectLink label="Connect Google Calendar" />
@@ -62,7 +62,7 @@ export function GoogleCard({ google, timeZone, isAdmin }: { google: GoogleCalend
       return (
         <div role="alert" className={`${wrap} border-status-warning/40`}>
           <TriangleExclamationPoint aria-hidden className="size-4 shrink-0 text-status-warning" />
-          <p className="flex-1">
+          <p className="min-w-60 flex-1">
             <span className="font-semibold">Google Calendar needs you to connect again</span>
             {google.email ? ` (${google.email})` : ""}. Your Google events are hidden until you do.
           </p>
@@ -74,7 +74,7 @@ export function GoogleCard({ google, timeZone, isAdmin }: { google: GoogleCalend
       return (
         <div role="alert" className={`${wrap} border-status-warning/40`}>
           <TriangleExclamationPoint aria-hidden className="size-4 shrink-0 text-status-warning" />
-          <p className="flex-1">
+          <p className="min-w-60 flex-1">
             <span className="font-semibold">Couldn&apos;t load your Google events</span> ({formatMoment(google.at, timeZone)}): {google.message} Everything else below is up to date.
           </p>
           <DisconnectButton />
@@ -84,7 +84,7 @@ export function GoogleCard({ google, timeZone, isAdmin }: { google: GoogleCalend
       return (
         <div className={wrap}>
           {icon}
-          <p className="flex-1 text-muted-foreground">
+          <p className="min-w-60 flex-1 text-muted-foreground">
             <span className="font-semibold text-foreground">Google Calendar connected</span>
             {google.email ? ` as ${google.email}` : ""} · read-only · only you see these events · updated {formatMoment(google.at, timeZone)}
           </p>

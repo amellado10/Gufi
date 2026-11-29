@@ -132,6 +132,7 @@ The founders must be able to understand all company money movement and project p
 - Unified view of meetings, task due dates, milestones, launches, invoice deadlines, marketing dates and team availability.
 - Integrate Google Calendar after authorization, including clear ownership, sync status, timezone handling, external IDs and duplicate prevention.
 - AI can suggest daily schedules, meetings and workload adjustments. Require approval before inviting attendees or changing external calendar events.
+- **Owner decision (2026-11-29):** meeting invites are sent through the sender's own Google Calendar (scope `calendar.events`) only after explicit confirmation per send, update or cancel; internal notes are never sent. Admins may add teammates' Google calendars as team calendars, visible to the whole workspace (private Google events excluded). See `docs/decisions.md`.
 - Store timestamps consistently and display them in the appropriate user/organization timezone; handle all-day events and recurring events explicitly.
 
 ### 5.8 Marketing command center

@@ -7,7 +7,8 @@ import { requireWorkspace } from "@/lib/auth";
 import { dayIn, formatMoment, formatTime, longDay, utcToZonedInput } from "@/lib/format";
 import { deleteEventAction, updateEventAction } from "@/features/calendar/actions";
 import { EventForm } from "@/features/calendar/event-form";
-import { eventFormOptions, getEvent } from "@/features/calendar/queries";
+import { eventFormOptions, getEvent, getInviteContext } from "@/features/calendar/queries";
+import { InviteCard } from "@/features/calendar/invite-card";
 import { getRoster, memberLabel } from "@/features/workspace/roster";
 import { buttonClass } from "@/components/ui/button-styles";
 import { Card } from "@/components/ui/card";
@@ -26,6 +27,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ca
   const tz = ws.organization.timezone;
   const people = new Map(roster.map((m) => [m.user_id, memberLabel(m)]));
   const canEdit = event.created_by === ws.user.id || ws.role === "admin";
+  const ctx = await getInviteContext(ws, event);
+  const isSender = Boolean(event.google_event_id) && event.google_owner_id === ws.user.id;
+  const senderName = event.google_owner_id ? (people.get(event.google_owner_id) ?? "a former member") : "";
+  const teammates = roster.filter((m) => attendees.includes(m.user_id) && m.email).map((m) => ({ email: m.email, name: memberLabel(m) }));
 
   const firstDay = dayIn(event.starts_at, tz);
   const lastDay = dayIn(new Date(Math.max(Date.parse(event.starts_at), Date.parse(event.ends_at) - 60_000)).toISOString(), tz);
@@ -45,7 +50,13 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ca
         title={event.title}
         actions={
           canEdit && (
-            <form action={deleteEventAction.bind(null, event.id)}>
+            <form action={deleteEventAction.bind(null, event.id)} className="flex flex-wrap items-center gap-3">
+              {isSender && (
+                <label className="flex items-center gap-1.5 text-[13px]">
+                  <input type="checkbox" name="cancel_google" defaultChecked />
+                  Also cancel the Google invite (guests are notified)
+                </label>
+              )}
               <button type="submit" className={buttonClass("danger", "sm")}>
                 <Trash aria-hidden className="size-3.5" />
                 Delete
@@ -59,8 +70,14 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ca
           Only the person who added this meeting (or an admin) can delete it.
         </p>
       )}
+      {error === "google" && (
+        <p role="alert" className="mb-4 rounded-md border border-status-critical/20 bg-status-critical/8 px-3 py-2 text-sm text-status-critical">
+          Couldn&apos;t cancel the Google invite, so the meeting wasn&apos;t deleted. Reconnect Google Calendar and try again, or untick &quot;Also cancel the Google invite&quot;.
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="order-2 lg:order-1">
+        <div className="order-2 space-y-6 lg:order-1">
+          <InviteCard event={event} ctx={ctx} canEdit={canEdit} isSender={isSender} senderName={senderName} teammates={teammates} timeZone={tz} />
           {canEdit ? (
             <Card title="Edit meeting">
               <EventForm
@@ -86,6 +103,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ca
                 timeZone={tz}
                 cancelHref={`/calendar?month=${firstDay.slice(0, 7)}`}
                 submitLabel="Save meeting"
+                invite={event.google_event_id ? { sender: isSender, senderName } : null}
               />
             </Card>
           ) : (

@@ -23,12 +23,13 @@ export async function GET(request: NextRequest) {
   if (!verifier || !code) return back("expired");
 
   try {
-    const { refreshToken, email, canReadCalendar } = await exchangeCode(code, verifier);
+    const { refreshToken, email, canReadCalendar, canWrite } = await exchangeCode(code, verifier);
     if (!canReadCalendar) return back("no_calendar_permission");
     const supabase = await createClient();
     const { error } = await supabase.rpc("save_calendar_connection", {
       p_google_email: email ?? "",
       p_token_ciphertext: encryptSecret(refreshToken),
+      p_can_write: canWrite,
     });
     if (error) return back("error");
     return back("connected");

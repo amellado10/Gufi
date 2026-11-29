@@ -760,6 +760,9 @@ export type Database = {
           project_id: string | null;
           is_private: boolean;
           created_by: string | null;
+          google_event_id: string | null;
+          google_owner_id: string | null;
+          invite_sent_at: string | null;
         } & Timestamps;
         Insert: {
           id?: string;
@@ -775,6 +778,9 @@ export type Database = {
           project_id?: string | null;
           is_private?: boolean;
           created_by?: string | null;
+          google_event_id?: string | null;
+          google_owner_id?: string | null;
+          invite_sent_at?: string | null;
         };
         Update: Partial<Omit<Database["public"]["Tables"]["events"]["Insert"], "organization_id" | "id" | "created_by">>;
         Relationships: [
@@ -817,8 +823,15 @@ export type Database = {
           connected_at: string;
           last_synced_at: string | null;
           last_error: string | null;
+          can_write: boolean;
         };
         Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      event_guests: {
+        Row: { id: string; organization_id: string; event_id: string; email: string; name: string | null; contact_id: string | null; added_at: string };
+        Insert: { id?: string; organization_id: string; event_id: string; email: string; name?: string | null; contact_id?: string | null };
         Update: never;
         Relationships: [];
       };
@@ -835,7 +848,7 @@ export type Database = {
         Args: { p_org: string };
         Returns: { id: string; calendar_id: string; label: string; connection_user_id: string; connection_status: string; token_ciphertext: string | null }[];
       };
-      save_calendar_connection: { Args: { p_google_email: string; p_token_ciphertext: string }; Returns: undefined };
+      save_calendar_connection: { Args: { p_google_email: string; p_token_ciphertext: string; p_can_write?: boolean }; Returns: undefined };
       calendar_token: { Args: Record<string, never>; Returns: string | null };
       set_calendar_status: { Args: { p_status: "connected" | "needs_reconnect"; p_error?: string | null }; Returns: undefined };
       disconnect_calendar: { Args: Record<string, never>; Returns: undefined };

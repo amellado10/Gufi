@@ -18,7 +18,9 @@ export function EventForm({
   timeZone,
   cancelHref,
   submitLabel,
+  invite = null,
 }: {
+  invite?: { sender: boolean; senderName: string } | null;
   action: (prev: FormState, form: FormData) => Promise<FormState>;
   defaults?: EventDefaults;
   clients: Option[];
@@ -101,6 +103,21 @@ export function EventForm({
       </label>
 
       <TextArea label="Notes" name="notes" defaultValue={v("notes")} error={e.notes} placeholder="Agenda, links, what to prepare…" />
+
+      {invite &&
+        (invite.sender ? (
+          <label className="flex items-start gap-2 rounded-md border border-border-strong bg-pink-50 p-4 text-sm">
+            <input type="checkbox" name="update_google" defaultChecked className="mt-0.5" />
+            <span>
+              <span className="font-semibold">Update the Google invite and email the guests</span>
+              <span className="block text-muted-foreground">Untick to change it in Güfi OS only.</span>
+            </span>
+          </label>
+        ) : (
+          <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
+            {invite.senderName} sent a Google invite for this meeting. Saving here changes Güfi OS only; {invite.senderName} can update the invite.
+          </p>
+        ))}
 
       <div className="flex flex-wrap gap-2">
         <SubmitButton pendingLabel="Saving…">{submitLabel}</SubmitButton>

@@ -2,11 +2,14 @@ import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { siteUrl } from "@/lib/env";
 
-// Google sign-in for a person's own calendar (read-only). Authorization-code flow with PKCE and a
-// one-time `state`, both kept in a short-lived httpOnly cookie. Plain fetch, no Google SDK.
+// Google sign-in for a person's own calendar. Authorization-code flow with PKCE and a one-time
+// `state`, both kept in a short-lived httpOnly cookie. Plain fetch, no Google SDK.
+// Scope `calendar.events` (owner decision 2026-11-29): read events, and create/update/cancel the
+// meeting invites the person explicitly sends from Güfi OS. Nothing is written automatically.
 
-export const GOOGLE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events.readonly"];
-export const CALENDAR_SCOPE = GOOGLE_SCOPES[2];
+export const WRITE_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+export const READ_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly";
+export const GOOGLE_SCOPES = ["openid", "email", WRITE_SCOPE];
 export const OAUTH_COOKIE = "gufi_google_oauth";
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -101,7 +104,8 @@ export async function exchangeCode(code: string, verifier: string) {
   const t = await tokenRequest({ grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri() });
   if (!t.refresh_token) throw new Error("Google didn't return offline access.");
   const scopes = (t.scope ?? "").split(" ");
-  return { refreshToken: t.refresh_token, email: emailFromIdToken(t.id_token), canReadCalendar: scopes.includes(CALENDAR_SCOPE) };
+  const canWrite = scopes.includes(WRITE_SCOPE);
+  return { refreshToken: t.refresh_token, email: emailFromIdToken(t.id_token), canReadCalendar: canWrite || scopes.includes(READ_SCOPE), canWrite };
 }
 
 export async function accessTokenFrom(refreshToken: string): Promise<string> {

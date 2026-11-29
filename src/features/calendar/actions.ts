@@ -11,6 +11,8 @@ import { decryptSecret } from "@/integrations/google/crypto";
 import { accessTokenFrom, GoogleReconnectNeeded, revokeToken } from "@/integrations/google/oauth";
 import { checkCalendarAccess } from "@/integrations/google/calendar";
 import { eventFields, eventRow } from "./schema";
+import { ownWriteToken, syncInviteToGoogle } from "./invite-sync";
+import { cancelInvite } from "@/integrations/google/invites";
 
 // Runs as the signed-in person: RLS decides who may add, change or delete a meeting.
 
@@ -65,12 +67,31 @@ export async function updateEventAction(eventId: string, _prev: FormState, form:
   }
   revalidatePath("/calendar");
   revalidatePath(`/calendar/events/${eventId}`);
+  // Only when the sender ticked "Update the Google invite" (an explicit, per-save choice).
+  if (form.get("update_google") === "on") {
+    const problem = await syncInviteToGoogle(supabase, ws.user.id, eventId, ws.organization.timezone, true);
+    if (problem) return { ok: false, message: problem };
+    return { ok: true, message: "Saved. Google emailed the guests the update." };
+  }
   return { ok: true, message: "Saved." };
 }
 
-export async function deleteEventAction(eventId: string) {
+export async function deleteEventAction(eventId: string, form?: FormData) {
   const ws = await requireWorkspace();
   const supabase = await createClient();
+  // "Also cancel the Google invite" (sender only): cancel in Google first, so guests are told.
+  if (form?.get("cancel_google") === "on") {
+    const { data: event } = await supabase.from("events").select("google_event_id, google_owner_id").eq("organization_id", ws.organization.id).eq("id", eventId).maybeSingle();
+    if (event?.google_event_id && event.google_owner_id === ws.user.id) {
+      const auth = await ownWriteToken(supabase, ws.user.id);
+      if ("error" in auth) redirect(`/calendar/events/${eventId}?error=google`);
+      try {
+        await cancelInvite(auth.token, event.google_event_id);
+      } catch {
+        redirect(`/calendar/events/${eventId}?error=google`);
+      }
+    }
+  }
   const { data } = await supabase.from("events").delete().eq("organization_id", ws.organization.id).eq("id", eventId).select("id");
   if (!data?.length) redirect(`/calendar/events/${eventId}?error=delete`);
   revalidatePath("/calendar");

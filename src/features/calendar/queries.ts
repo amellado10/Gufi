@@ -10,6 +10,7 @@ import { accessTokenFrom, googleConfigured, GoogleReconnectNeeded } from "@/inte
 import { listGoogleEvents, normalizeGoogleEvent } from "@/integrations/google/calendar";
 import type { CalendarItem, CalendarSource } from "./model";
 import { readTeamCalendars } from "./team";
+import { getInvite, GoogleInviteError, type InviteState } from "@/integrations/google/invites";
 
 // Everything is read with the signed-in person's own session: RLS decides what they see, and the
 // role checks below only skip queries their role could never use.
@@ -45,7 +46,7 @@ export async function loadCalendarItems(ws: Workspace, range: Range, sources: Ca
     want("meeting")
       ? supabase
           .from("events")
-          .select("id, title, starts_at, ends_at, all_day, location, is_private, created_by, client:clients(name), project:projects(name)")
+          .select("id, title, starts_at, ends_at, all_day, location, is_private, created_by, google_event_id, client:clients(name), project:projects(name)")
           .eq("organization_id", org)
           .lt("starts_at", toUtc)
           .gte("ends_at", fromUtc)
@@ -123,7 +124,7 @@ export async function loadCalendarItems(ws: Workspace, range: Range, sources: Ca
     items.push({
       id: `meeting:${m.id}`,
       source: "meeting",
-      kindLabel: m.is_private ? "Private meeting" : "Meeting",
+      kindLabel: `${m.is_private ? "Private meeting" : "Meeting"}${m.google_event_id ? " · invite sent" : ""}`,
       title: m.title,
       subtitle: [context, m.location].filter(Boolean).join(" · ") || null,
       day: dayIn(m.starts_at, tz),
@@ -207,18 +208,19 @@ export type GoogleCalendarState =
   | { state: "disconnected" }
   | { state: "needs_reconnect"; email: string | null }
   | { state: "error"; email: string | null; message: string; at: string }
-  | { state: "connected"; email: string | null; items: CalendarItem[]; at: string };
+  | { state: "connected"; email: string | null; items: CalendarItem[]; at: string; canWrite: boolean };
 
 // The person's own Google events for the range, read live (never stored).
 export async function loadGoogleCalendar(ws: Workspace, range: Range, fetchEvents: boolean): Promise<GoogleCalendarState> {
   const supabase = await createClient();
-  const { data: connection } = await supabase.from("calendar_connections").select("google_email, status").eq("user_id", ws.user.id).maybeSingle();
+  const { data: connection } = await supabase.from("calendar_connections").select("google_email, status, can_write").eq("user_id", ws.user.id).maybeSingle();
   if (!googleConfigured()) return { state: "not_configured" };
   if (!connection) return { state: "disconnected" };
   const email = connection.google_email || null;
   if (connection.status === "needs_reconnect") return { state: "needs_reconnect", email };
   const at = new Date().toISOString();
-  if (!fetchEvents) return { state: "connected", email, items: [], at };
+  const canWrite = connection.can_write;
+  if (!fetchEvents) return { state: "connected", email, items: [], at, canWrite };
 
   const tz = ws.organization.timezone;
   try {
@@ -231,7 +233,7 @@ export async function loadGoogleCalendar(ws: Workspace, range: Range, fetchEvent
       timeZone: tz,
     });
     await supabase.rpc("set_calendar_status", { p_status: "connected" });
-    return { state: "connected", email, items: events.map((e) => normalizeGoogleEvent(e, tz)).filter((x): x is CalendarItem => x !== null), at };
+    return { state: "connected", email, items: events.map((e) => normalizeGoogleEvent(e, tz)).filter((x): x is CalendarItem => x !== null), at, canWrite };
   } catch (e) {
     if (e instanceof GoogleReconnectNeeded) {
       await supabase.rpc("set_calendar_status", { p_status: "needs_reconnect", p_error: "Google asked to connect again." });
@@ -292,4 +294,36 @@ export async function loadTeamCalendars(ws: Workspace, range: Range, fetchEvents
     viewerEmail: ws.user.email,
   });
   return { ...result, loaded: true };
+}
+
+// Everything the "Send invite" card needs for one meeting, read through RLS.
+export async function getInviteContext(ws: Workspace, event: { id: string; client_id: string | null; google_event_id: string | null; google_owner_id: string | null }) {
+  const supabase = await createClient();
+  const [{ data: guests }, { data: contacts }, { data: connection }] = await Promise.all([
+    supabase.from("event_guests").select("email, name, contact_id").eq("event_id", event.id).order("email"),
+    event.client_id
+      ? supabase.from("contacts").select("id, full_name, email, title").eq("organization_id", ws.organization.id).eq("client_id", event.client_id).not("email", "is", null).order("is_primary", { ascending: false }).order("full_name")
+      : Promise.resolve({ data: [] as { id: string; full_name: string; email: string | null; title: string | null }[] }),
+    supabase.from("calendar_connections").select("status, google_email, can_write").eq("user_id", ws.user.id).maybeSingle(),
+  ]);
+
+  // Live guest responses, only for the person whose calendar holds the invite.
+  let live: InviteState | null = null;
+  let liveError: string | null = null;
+  if (event.google_event_id && event.google_owner_id === ws.user.id && connection?.status === "connected" && googleConfigured()) {
+    try {
+      const { data: ciphertext } = await supabase.rpc("calendar_token");
+      if (ciphertext) live = await getInvite(await accessTokenFrom(decryptSecret(ciphertext)), event.google_event_id);
+    } catch (e) {
+      liveError = e instanceof GoogleInviteError ? e.message : "Couldn't load guest responses from Google right now.";
+    }
+  }
+  return {
+    guests: guests ?? [],
+    contacts: (contacts ?? []).filter((c): c is typeof c & { email: string } => Boolean(c.email)),
+    connection: connection ? { status: connection.status, email: connection.google_email, canWrite: connection.can_write } : null,
+    googleReady: googleConfigured(),
+    live,
+    liveError,
+  };
 }

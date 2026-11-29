@@ -6,7 +6,7 @@ import type { GoogleCalendarState } from "./queries";
 
 // Messages after returning from Google (?google=…).
 export const GOOGLE_RESULT: Record<string, { ok: boolean; text: string }> = {
-  connected: { ok: true, text: "Google Calendar connected. Your events now show here (only to you)." },
+  connected: { ok: true, text: "Google Calendar connected. Your events show here (only to you), and you can send meeting invites." },
   disconnected: { ok: true, text: "Google Calendar disconnected. Güfi OS no longer has access." },
   cancelled: { ok: false, text: "You cancelled the Google sign-in. Nothing was connected." },
   expired: { ok: false, text: "That sign-in link expired or didn't match. Try connecting again." },
@@ -53,7 +53,7 @@ export function GoogleCard({ google, timeZone, isAdmin }: { google: GoogleCalend
         <div className={wrap}>
           {icon}
           <p className="min-w-60 flex-1 text-muted-foreground">
-            <span className="font-semibold text-foreground">See your Google Calendar here.</span> Read-only: Güfi OS can&apos;t change your events, and only you see them.
+            <span className="font-semibold text-foreground">See your Google Calendar here, and send meeting invites from it.</span> Güfi OS only changes your calendar when you send, update or cancel an invite. Only you see your events.
           </p>
           <ConnectLink label="Connect Google Calendar" />
         </div>
@@ -86,8 +86,10 @@ export function GoogleCard({ google, timeZone, isAdmin }: { google: GoogleCalend
           {icon}
           <p className="min-w-60 flex-1 text-muted-foreground">
             <span className="font-semibold text-foreground">Google Calendar connected</span>
-            {google.email ? ` as ${google.email}` : ""} · read-only · only you see these events · updated {formatMoment(google.at, timeZone)}
+            {google.email ? ` as ${google.email}` : ""} · only you see these events · updated {formatMoment(google.at, timeZone)}
+            {!google.canWrite && " · read-only: reconnect to send meeting invites"}
           </p>
+          {!google.canWrite && <ConnectLink label="Reconnect" />}
           <DisconnectButton />
         </div>
       );

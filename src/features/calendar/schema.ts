@@ -63,3 +63,18 @@ export function eventRow(v: EventFields, timeZone: string) {
   }
   return { ...rest, all_day, starts_at: zonedTimeToUtc(`${date}T${start_time}`, timeZone), ends_at: zonedTimeToUtc(`${date}T${end_time}`, timeZone) };
 }
+
+// "ana@client.com, CFO@client.com; x" → { emails: ["ana@client.com", "cfo@client.com"], invalid: ["x"] }
+export function parseEmails(text: string | null | undefined): { emails: string[]; invalid: string[] } {
+  const parts = (text ?? "").split(/[\s,;]+/).map((p) => p.trim().replace(/^<|>$/g, "").toLowerCase()).filter(Boolean);
+  const emails: string[] = [];
+  const invalid: string[] = [];
+  for (const p of parts) {
+    if (p.length <= 320 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p)) {
+      if (!emails.includes(p)) emails.push(p);
+    } else invalid.push(p);
+  }
+  return { emails, invalid };
+}
+
+export const MAX_GUESTS = 50;

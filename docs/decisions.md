@@ -127,3 +127,19 @@
   events don't link to Google (other members can't open them there).
 - If a teammate's details aren't shared, they share their calendar with the admin in Google
   Calendar ("See all event details").
+
+## 2026-11-29: Meeting invites to clients (Google Calendar)
+
+- Owner decision: invites go out as **Google Calendar invites from the sender's own calendar**.
+  The Google connection scope becomes `calendar.events` (read + edit events); connections made
+  before stay read-only (`calendar_connections.can_write = false`) until the person reconnects.
+- Approval per action (AGENTS.md §5.7): "Send invite to N people" names exactly who Google will
+  email; editing a sent meeting has an "Update the Google invite and email the guests" checkbox
+  (on by default, sender only); deleting offers "Also cancel the Google invite". Nothing is sent
+  automatically.
+- Guests: the meeting client's contacts with an email (checkboxes) + typed emails (`event_guests`)
+  + teammates invited to the meeting. Max 50. Optional Google Meet link (saved as the meeting's
+  video link) and an optional message; the meeting's internal notes are never sent.
+- The Google event id is fixed from the meeting id, so a repeated click can't create a second
+  invite. Only the sender's connection can update or cancel it (it lives in their calendar);
+  guest responses (accepted / declined / maybe) are read live when the sender opens the meeting.

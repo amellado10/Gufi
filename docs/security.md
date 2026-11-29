@@ -66,3 +66,7 @@ Verify those once a development Supabase project is connected.
   members' requests receive **encrypted** from `team_calendar_sources()` and can't use without
   the server key. Google private/confidential events are dropped (`tests/db/team-calendars.test.ts`,
   `tests/unit/team-calendars.test.ts`).
+- Meeting invites: Google writes happen only from explicit actions by the sender, through their
+  own connection (`calendar.events`), into their own calendar. The send button states the exact
+  recipient count; internal notes are never sent. Guests (`event_guests`) follow the meeting's
+  visibility and only the creator or an admin manages them (`tests/db/meeting-invites.test.ts`).

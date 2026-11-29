@@ -636,6 +636,85 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      tasks: {
+        Row: {
+          id: string;
+          organization_id: string;
+          project_id: string | null;
+          parent_task_id: string | null;
+          title: string;
+          description: string | null;
+          status: Database["public"]["Enums"]["task_status"];
+          priority: Database["public"]["Enums"]["task_priority"];
+          due_date: string | null;
+          estimate_minutes: number | null;
+          position: number;
+          blocked: boolean;
+          blocked_reason: string | null;
+          completed_at: string | null;
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          organization_id: string;
+          project_id?: string | null;
+          parent_task_id?: string | null;
+          title: string;
+          description?: string | null;
+          status?: Database["public"]["Enums"]["task_status"];
+          priority?: Database["public"]["Enums"]["task_priority"];
+          due_date?: string | null;
+          estimate_minutes?: number | null;
+          position?: number;
+          blocked?: boolean;
+          blocked_reason?: string | null;
+          created_by?: string | null;
+        };
+        Update: Partial<Omit<Database["public"]["Tables"]["tasks"]["Insert"], "organization_id" | "id" | "created_by">>;
+        Relationships: [
+          {
+            foreignKeyName: "tasks_organization_id_project_id_fkey";
+            columns: ["organization_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      task_assignees: {
+        Row: { organization_id: string; task_id: string; user_id: string; assigned_by: string | null; assigned_at: string };
+        Insert: { organization_id: string; task_id: string; user_id: string; assigned_by?: string | null };
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "task_assignees_organization_id_task_id_fkey";
+            columns: ["organization_id", "task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      task_comments: {
+        Row: { id: string; organization_id: string; task_id: string; author_id: string | null; body: string; created_at: string; edited_at: string | null };
+        Insert: { id?: string; organization_id: string; task_id: string; author_id?: string | null; body: string };
+        Update: { body?: string; edited_at?: string | null };
+        Relationships: [
+          {
+            foreignKeyName: "task_comments_organization_id_task_id_fkey";
+            columns: ["organization_id", "task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      task_events: {
+        Row: { id: number; organization_id: string; task_id: string; actor_id: string | null; kind: string; detail: Json | null; created_at: string };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -664,6 +743,8 @@ export type Database = {
       stage_kind: "open" | "won" | "lost";
       origination_kind: "partner" | "gufi" | "none";
       proposal_status: "draft" | "sent" | "viewed" | "accepted" | "declined" | "expired" | "superseded";
+      task_status: "backlog" | "todo" | "in_progress" | "review" | "done";
+      task_priority: "low" | "medium" | "high" | "urgent";
       lead_source: "referral" | "partner" | "website" | "outbound" | "marketing" | "existing_client" | "other";
       activity_kind: "note" | "call" | "email" | "meeting" | "stage_change";
     };

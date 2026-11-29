@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CircleCheck, Clock, Pencil, UserMinus } from "lucide-react";
+import { CircleCheck, Clock, SquareKanban, Pencil, UserMinus } from "lucide-react";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { can, ROLE_LABELS } from "@/lib/roles";
@@ -68,11 +68,16 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           </span>
         }
         actions={
-          canWrite && (
-            <ButtonLink href={`/projects/${id}/edit`} variant="secondary">
-              <Pencil aria-hidden className="size-4" /> Edit
+          <>
+            <ButtonLink href={`/projects/${id}/board`}>
+              <SquareKanban aria-hidden className="size-4" /> Board
             </ButtonLink>
-          )
+            {canWrite && (
+              <ButtonLink href={`/projects/${id}/edit`} variant="secondary">
+                <Pencil aria-hidden className="size-4" /> Edit
+              </ButtonLink>
+            )}
+          </>
         }
       />
 
@@ -201,7 +206,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
 
           <Card title="Coming to projects" description="Next on the roadmap for this page.">
             <p className="text-sm text-muted-foreground">
-              Tasks and boards, milestones, time tracking, the accepted proposal and the budget baseline will live here as those modules ship.
+              Milestones, time tracking and the budget baseline will live here as those modules ship. Tasks are on the project&apos;s Board.
             </p>
           </Card>
         </div>

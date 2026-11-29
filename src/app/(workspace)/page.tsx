@@ -8,6 +8,8 @@ import { getOverview } from "@/features/overview/queries";
 import { getCompanySnapshot } from "@/features/finance/queries";
 import { followUpState, weightedValue } from "@/features/pipeline/model";
 import { listDeals, listStages } from "@/features/pipeline/queries";
+import { dueGroup } from "@/features/tasks/model";
+import { listTasksFor } from "@/features/tasks/queries";
 import { formatMoneyWhole } from "@/lib/money";
 import { PROJECT_STATUS } from "@/features/projects/status";
 import { Badge } from "@/components/ui/badge";
@@ -34,12 +36,16 @@ export default async function OverviewPage() {
   const ws = await requireWorkspace();
   const today = todayIn(ws.organization.timezone);
   const seesPipeline = can(ws.role, "pipeline:read");
-  const [o, money, stages, deals] = await Promise.all([
+  const [o, money, stages, deals, myTasks] = await Promise.all([
     getOverview(ws.organization.id, today),
     can(ws.role, "finance:read") ? getCompanySnapshot(ws.organization.id) : Promise.resolve(null),
     seesPipeline ? listStages(ws.organization.id) : Promise.resolve([]),
     seesPipeline ? listDeals(ws.organization.id) : Promise.resolve([]),
+    listTasksFor(ws.organization.id, { userId: ws.user.id }),
   ]);
+  const dueTasks = myTasks
+    .filter((t) => ["overdue", "today", "week"].includes(dueGroup(t.due_date, today)))
+    .sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""));
   const stageById = new Map(stages.map((st) => [st.id, st]));
   const openDeals = deals.filter((d) => stageById.get(d.stage_id)?.kind === "open");
   const dueDeals = openDeals
@@ -132,6 +138,34 @@ export default async function OverviewPage() {
             </Card>
 
             <div className="space-y-6">
+              <Card
+                title="My tasks"
+                action={
+                  <Link href="/tasks" className="text-sm font-medium text-link hover:underline">
+                    All
+                  </Link>
+                }
+              >
+                {dueTasks.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{myTasks.length ? `Nothing due this week (${myTasks.length} open).` : "No open tasks assigned to you."}</p>
+                ) : (
+                  <ul className="space-y-1.5 text-sm">
+                    {dueTasks.slice(0, 6).map((t) => {
+                      const g = dueGroup(t.due_date, today);
+                      return (
+                        <li key={t.id} className="flex items-baseline justify-between gap-2">
+                          <Link href={`/tasks/${t.id}`} className="truncate font-medium hover:text-link hover:underline">
+                            {t.title}
+                          </Link>
+                          <span className={`tabular shrink-0 text-xs ${g === "overdue" ? "font-semibold text-status-critical" : g === "today" ? "font-semibold text-status-warning" : "text-muted-foreground"}`}>
+                            {g === "overdue" ? "Overdue" : g === "today" ? "Today" : formatDay(t.due_date, today)}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Card>
               {seesPipeline && (
                 <Card
                   title="Pipeline"

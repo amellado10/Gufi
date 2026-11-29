@@ -33,6 +33,7 @@ const PERMISSIONS = {
   "projects:assign": ["admin", "project_manager"],
   "pipeline:read": ["admin", "project_manager", "marketing", "finance"],
   "pipeline:write": ["admin", "project_manager", "marketing"],
+  "tasks:see-all": ["admin", "project_manager"],
   "finance:read": ["admin", "finance"],
   "projects:finances": ["admin", "finance", "project_manager"],
   "partners:read": ["admin"],

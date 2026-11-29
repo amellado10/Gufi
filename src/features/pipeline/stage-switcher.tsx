@@ -75,7 +75,7 @@ export function StageSwitcher({ dealId, current, stages }: { dealId: string; cur
             Why was this deal lost?
           </h2>
           <label className="mt-4 block">
-            <span className="mb-1.5 block text-[13px] font-semibold">Reason (required)</span>
+            <span className="mb-1.5 block text-[13px] font-semibold">Reason<span aria-hidden className="text-primary"> *</span></span>
             <textarea name="reason" required rows={3} maxLength={1000} className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" placeholder="Budget, timing, chose another agency…" />
           </label>
           <div className="mt-4 flex justify-end gap-2">

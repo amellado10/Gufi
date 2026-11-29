@@ -230,7 +230,7 @@ export function PipelineBoard({ stages, deals, canMove }: { stages: BoardStage[]
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">It goes on the deal&apos;s timeline and helps spot patterns.</p>
           <label className="mt-4 block">
-            <span className="mb-1.5 block text-[13px] font-semibold">Reason (required)</span>
+            <span className="mb-1.5 block text-[13px] font-semibold">Reason<span aria-hidden className="text-primary"> *</span></span>
             <textarea name="reason" required rows={3} maxLength={1000} className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm" placeholder="Budget, timing, chose another agency…" />
           </label>
           <div className="mt-4 flex justify-end gap-2">

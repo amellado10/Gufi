@@ -18,7 +18,14 @@ function FieldShell({ label, error, hint, required, className = "", id, children
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold">
         {label}
-        {required ? <span className="text-muted-foreground"> (required)</span> : null}
+        {required ? (
+          <>
+            <span aria-hidden className="text-primary">
+              {" "}*
+            </span>
+            <span className="sr-only"> (required)</span>
+          </>
+        ) : null}
       </label>
       {children}
       {hint && !error?.length && (

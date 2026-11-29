@@ -327,3 +327,31 @@ export async function getInviteContext(ws: Workspace, event: { id: string; clien
     liveError,
   };
 }
+
+export type NewInviteOptions = {
+  state: "ready" | "not_configured" | "connect" | "reconnect";
+  senderEmail: string | null;
+  contactsByClient: Record<string, { id: string; full_name: string; email: string }[]>;
+};
+
+// For the new-meeting form: can this person send a Google invite, and to which client contacts.
+export async function newInviteOptions(ws: Workspace): Promise<NewInviteOptions> {
+  const supabase = await createClient();
+  const [{ data: connection }, { data: contacts }] = await Promise.all([
+    supabase.from("calendar_connections").select("status, google_email, can_write").eq("user_id", ws.user.id).maybeSingle(),
+    supabase.from("contacts").select("id, client_id, full_name, email").eq("organization_id", ws.organization.id).not("email", "is", null).order("is_primary", { ascending: false }).order("full_name").limit(3000),
+  ]);
+  const contactsByClient: NewInviteOptions["contactsByClient"] = {};
+  for (const c of contacts ?? []) {
+    if (!c.email) continue;
+    (contactsByClient[c.client_id] ??= []).push({ id: c.id, full_name: c.full_name, email: c.email });
+  }
+  const state: NewInviteOptions["state"] = !googleConfigured()
+    ? "not_configured"
+    : !connection
+      ? "connect"
+      : connection.status !== "connected" || !connection.can_write
+        ? "reconnect"
+        : "ready";
+  return { state, senderEmail: connection?.google_email ?? null, contactsByClient };
+}

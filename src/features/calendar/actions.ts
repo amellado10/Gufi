@@ -10,8 +10,8 @@ import type { FormState } from "@/components/ui/form";
 import { decryptSecret } from "@/integrations/google/crypto";
 import { accessTokenFrom, GoogleReconnectNeeded, revokeToken } from "@/integrations/google/oauth";
 import { checkCalendarAccess } from "@/integrations/google/calendar";
-import { eventFields, eventRow } from "./schema";
-import { ownWriteToken, syncInviteToGoogle } from "./invite-sync";
+import { eventFields, eventRow, parseEmails } from "./schema";
+import { chosenGuests, ownWriteToken, sendMeetingInvite, syncInviteToGoogle } from "./invite-sync";
 import { cancelInvite } from "@/integrations/google/invites";
 
 // Runs as the signed-in person: RLS decides who may add, change or delete a meeting.
@@ -23,7 +23,17 @@ export async function createEventAction(_prev: FormState, form: FormData): Promi
   const ws = await requireWorkspace();
   const raw = formValues(form);
   const parsed = eventFields.safeParse(raw);
-  if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors, values: raw };
+  // "Send a Google invite" section of the new-meeting form (only shown when the person can send).
+  const sendGoogle = form.get("google") === "on";
+  const extra = parseEmails(String(form.get("extra_emails") ?? ""));
+  const message = String(form.get("message") ?? "").trim();
+  const inviteErrors = {
+    ...(sendGoogle && extra.invalid.length ? { extra_emails: [`These don't look like emails: ${extra.invalid.slice(0, 3).join(", ")}`] } : {}),
+    ...(sendGoogle && message.length > 2000 ? { message: ["Keep the message under 2,000 characters."] } : {}),
+  };
+  if (!parsed.success || Object.keys(inviteErrors).length) {
+    return { errors: { ...(parsed.success ? {} : z.flattenError(parsed.error).fieldErrors), ...inviteErrors }, values: raw };
+  }
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("events")
@@ -37,6 +47,19 @@ export async function createEventAction(_prev: FormState, form: FormData): Promi
     if (aError) return { message: `The meeting was saved, but inviting people failed: ${friendlyDbError(aError, "attendee")}`, values: raw };
   }
   revalidatePath("/calendar");
+  if (sendGoogle) {
+    const { guests } = await chosenGuests(supabase, ws.organization.id, form.getAll("contact_ids").map(String), String(form.get("extra_emails") ?? ""));
+    const meet = form.get("meet") === "on";
+    if (guests.length || meet || attendees.length) {
+      const result = await sendMeetingInvite(supabase, { userId: ws.user.id, orgId: ws.organization.id, timeZone: ws.organization.timezone }, data.id, {
+        guests,
+        meet,
+        message,
+        allowNoGuests: true,
+      });
+      redirect(`/calendar/events/${data.id}?invite=${result.ok ? (result.recipients ? "sent" : "meet") : /connect/i.test(result.message) ? "reconnect" : "failed"}`);
+    }
+  }
   redirect(`/calendar/events/${data.id}`);
 }
 

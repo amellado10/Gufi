@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Meeting" };
 export default async function EventPage({ params, searchParams }: PageProps<"/calendar/events/[id]">) {
   const ws = await requireWorkspace();
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, invite } = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
   const [found, roster, options] = await Promise.all([getEvent(ws.organization.id, id), getRoster(ws.organization.id), eventFormOptions(ws.organization.id)]);
   if (!found) notFound();
@@ -70,6 +70,16 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ca
           Only the person who added this meeting (or an admin) can delete it.
         </p>
       )}
+      {invite === "sent" || invite === "meet" ? (
+        <p role="status" className="mb-4 rounded-md border border-status-good/20 bg-status-good/8 px-3 py-2 text-sm text-status-good">
+          {invite === "sent" ? "Meeting added and the Google invite was sent. Google emailed the guests." : "Meeting added with a Google Meet link in your calendar."}
+        </p>
+      ) : invite === "failed" || invite === "reconnect" ? (
+        <p role="alert" className="mb-4 rounded-md border border-status-critical/20 bg-status-critical/8 px-3 py-2 text-sm text-status-critical">
+          The meeting was saved, but the Google invite wasn&apos;t sent
+          {invite === "reconnect" ? ": reconnect Google Calendar (and allow editing events) first." : "."} You can send it from the Invite guests card below.
+        </p>
+      ) : null}
       {error === "google" && (
         <p role="alert" className="mb-4 rounded-md border border-status-critical/20 bg-status-critical/8 px-3 py-2 text-sm text-status-critical">
           Couldn&apos;t cancel the Google invite, so the meeting wasn&apos;t deleted. Reconnect Google Calendar and try again, or untick &quot;Also cancel the Google invite&quot;.

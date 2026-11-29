@@ -143,3 +143,8 @@
 - The Google event id is fixed from the meeting id, so a repeated click can't create a second
   invite. Only the sender's connection can update or cancel it (it lives in their calendar);
   guest responses (accepted / declined / maybe) are read live when the sender opens the meeting.
+- (2026-11-29) The **New meeting** form can send the Google invite directly: "Send a Google
+  Calendar invite" (on when the person can send), "Create a Google Meet link" (replaces typing a
+  video link), the chosen client's contacts and any other emails (people not yet in Güfi OS).
+  The button names the exact count ("Add meeting & send invite to 3 people"). If Google fails, the
+  meeting is still saved and the page says the invite wasn't sent, with the card to retry.

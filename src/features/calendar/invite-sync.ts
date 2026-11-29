@@ -2,7 +2,8 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { decryptSecret } from "@/integrations/google/crypto";
 import { accessTokenFrom, GoogleReconnectNeeded } from "@/integrations/google/oauth";
-import { buildGoogleEvent, GoogleInviteError, updateInvite, type InviteGuest } from "@/integrations/google/invites";
+import { buildGoogleEvent, createInvite, GoogleInviteError, updateInvite, type InviteGuest } from "@/integrations/google/invites";
+import { MAX_GUESTS, parseEmails } from "./schema";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -57,4 +58,62 @@ export async function syncInviteToGoogle(supabase: Supabase, userId: string, eve
   } catch (e) {
     return `Saved in Güfi OS, but the Google invite wasn't updated: ${inviteErrorMessage(e)}`;
   }
+}
+
+// Guests chosen in a form: client contacts (by id, must have an email) + typed emails.
+export async function chosenGuests(supabase: Supabase, orgId: string, contactIdsRaw: string[], extraText: string) {
+  const contactIds = [...new Set(contactIdsRaw)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, MAX_GUESTS);
+  const { data: contacts } = contactIds.length
+    ? await supabase.from("contacts").select("id, full_name, email").eq("organization_id", orgId).in("id", contactIds)
+    : { data: [] };
+  const extra = parseEmails(extraText);
+  const guests = new Map<string, { email: string; name: string | null; contact_id: string | null }>();
+  for (const c of contacts ?? []) if (c.email) guests.set(c.email.toLowerCase(), { email: c.email.toLowerCase(), name: c.full_name, contact_id: c.id });
+  for (const e of extra.emails) if (!guests.has(e)) guests.set(e, { email: e, name: null, contact_id: null });
+  return { guests: [...guests.values()], invalid: extra.invalid };
+}
+
+// Create the Google invite for a meeting (explicit "send" action only). Saves the guests, sends
+// through the person's own calendar and records the Google id + Meet link.
+// `allowNoGuests`: create the Google event just for its Meet link.
+export async function sendMeetingInvite(
+  supabase: Supabase,
+  me: { userId: string; orgId: string; timeZone: string },
+  eventId: string,
+  opts: { guests: { email: string; name: string | null; contact_id: string | null }[]; meet: boolean; message: string; allowNoGuests?: boolean },
+): Promise<{ ok: true; recipients: number; meetLink: string | null } | { ok: false; message: string }> {
+  const { data: event } = await supabase
+    .from("events")
+    .select("id, title, starts_at, ends_at, all_day, location, meeting_url, google_event_id")
+    .eq("organization_id", me.orgId)
+    .eq("id", eventId)
+    .maybeSingle();
+  if (!event) return { ok: false, message: "Unknown meeting." };
+  if (event.google_event_id) return { ok: false, message: "The invite was already sent. Use “Change guests” instead." };
+  const auth = await ownWriteToken(supabase, me.userId);
+  if ("error" in auth) return { ok: false, message: auth.error };
+
+  if (opts.guests.length) {
+    const { error } = await supabase
+      .from("event_guests")
+      .upsert(opts.guests.map((g) => ({ ...g, organization_id: me.orgId, event_id: eventId })), { onConflict: "event_id,email", ignoreDuplicates: true });
+    if (error) return { ok: false, message: "Couldn't save the guests. Try again." };
+  }
+  const everyone = await inviteGuests(supabase, eventId);
+  const recipients = everyone.filter((g) => g.email.toLowerCase() !== auth.email?.toLowerCase()).length;
+  if (recipients === 0 && !(opts.allowNoGuests && opts.meet)) return { ok: false, message: "Choose at least one person to invite." };
+  if (recipients > MAX_GUESTS) return { ok: false, message: `Invite at most ${MAX_GUESTS} people.` };
+
+  let sent;
+  try {
+    sent = await createInvite(auth.token, buildGoogleEvent(event, everyone, me.timeZone, { meet: opts.meet, message: opts.message, organizerEmail: auth.email }));
+  } catch (e) {
+    return { ok: false, message: inviteErrorMessage(e) };
+  }
+  const { error } = await supabase
+    .from("events")
+    .update({ google_event_id: sent.id, google_owner_id: me.userId, invite_sent_at: new Date().toISOString(), ...(sent.meetLink ? { meeting_url: sent.meetLink } : {}) })
+    .eq("id", eventId);
+  if (error) return { ok: false, message: "Google created the invite, but Güfi OS couldn't record it. Send again: it won't send twice." };
+  return { ok: true, recipients, meetLink: sent.meetLink };
 }

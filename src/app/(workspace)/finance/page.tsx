@@ -281,7 +281,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
 
         {isAdmin && balances && balances.partners.length > 0 && (
           <Card
-            title="Partner split"
+            title="Commissions"
             description={
               projectFiltered
                 ? "Earned on the filtered projects. Payments aren't tied to projects, so paid and balance appear only without project filters. Admins only."
@@ -317,7 +317,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
               )
             ) : (
               <>
-                <Table label="Partner split">
+                <Table label="Commissions">
                   <thead>
                     <tr>
                       <Th>Partner</Th>

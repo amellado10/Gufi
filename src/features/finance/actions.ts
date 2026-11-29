@@ -6,6 +6,9 @@ import { requireWorkspace } from "@/lib/auth";
 import { friendlyDbError } from "@/lib/db-errors";
 import { can } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
+import { todayIn } from "@/lib/format";
+import type { FormState } from "@/components/ui/form";
+import { expenseInput, moneyInput } from "./expenses";
 import { ORIGINATION_BPS, splitProblems, type SplitLine } from "./split";
 
 const Payload = z.object({
@@ -48,7 +51,66 @@ export async function saveProjectSplitAction(projectId: string, input: z.input<t
       return { ok: false, message: error.message.includes("15%") || error.message.includes("100%") ? error.message : friendlyDbError(error, "split") };
     }
   }
+  // Keep the deal that produced this project in line with who brought the client.
+  await supabase
+    .from("opportunities")
+    .update(
+      parsed.data.origination
+        ? { brought_by_kind: "partner", brought_by_partner_id: parsed.data.origination }
+        : { brought_by_kind: "gufi", brought_by_partner_id: null },
+    )
+    .eq("organization_id", org)
+    .eq("won_project_id", projectId);
   revalidatePath(`/projects/${projectId}`);
   revalidatePath("/finance");
+  revalidatePath("/pipeline");
   return { ok: true };
+}
+
+const formValues = (form: FormData) => Object.fromEntries([...form.entries()].map(([k, v]) => [k, String(v)]));
+
+// Contract, ITBMS, collected and invoice details for a project (admins and finance).
+export async function saveProjectMoneyAction(projectId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const ws = await requireWorkspace();
+  if (!can(ws.role, "finance:read")) return { message: "Only admins and finance can change a project's money." };
+  const raw = formValues(form);
+  const parsed = moneyInput.safeParse(raw);
+  if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors, values: raw };
+  const supabase = await createClient();
+  const { error } = await supabase.from("project_finances").upsert(
+    {
+      project_id: projectId,
+      organization_id: ws.organization.id,
+      ...parsed.data,
+      as_of: todayIn(ws.organization.timezone),
+      source: "Entered in Güfi OS",
+    },
+    { onConflict: "project_id" },
+  );
+  if (error) return { message: friendlyDbError(error, "amount"), values: raw };
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath("/finance");
+  return { ok: true, message: "Saved." };
+}
+
+export async function addProjectExpenseAction(projectId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const ws = await requireWorkspace();
+  if (!can(ws.role, "projects:finances")) return { message: "Your role can't add expenses." };
+  const raw = formValues(form);
+  const parsed = expenseInput.safeParse(raw);
+  if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors, values: raw };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("project_expenses")
+    .insert({ ...parsed.data, organization_id: ws.organization.id, project_id: projectId, currency: ws.organization.default_currency, created_by: ws.user.id });
+  if (error) return { message: friendlyDbError(error, "expense"), values: raw };
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: true, message: "Expense added." };
+}
+
+export async function deleteProjectExpenseAction(expenseId: string, projectId: string) {
+  const ws = await requireWorkspace();
+  const supabase = await createClient();
+  await supabase.from("project_expenses").delete().eq("organization_id", ws.organization.id).eq("id", expenseId);
+  revalidatePath(`/projects/${projectId}`);
 }

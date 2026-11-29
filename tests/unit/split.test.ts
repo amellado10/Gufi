@@ -78,3 +78,14 @@ describe("custom splits", () => {
     expect(percentOf(1, 1500)).toBe(BigInt(0));
   });
 });
+
+describe("project money and expenses input", () => {
+  it("computes ITBMS and what's left to collect like the database does", async () => {
+    const { moneyInput, expenseInput } = await import("@/features/finance/expenses");
+    expect(moneyInput.parse({ contract: "2,500", tax_rate_bps: "700", collected: "1,250" })).toMatchObject({ contract_cents: 250000, collected_cents: 125000, outstanding_cents: 142500 });
+    expect(moneyInput.parse({ contract: "4500", tax_rate_bps: "0" })).toMatchObject({ outstanding_cents: 450000, collected_cents: 0 });
+    expect(moneyInput.safeParse({ contract: "", tax_rate_bps: "700" }).success).toBe(false);
+    expect(expenseInput.parse({ spent_on: "2026-11-20", description: " Theme ", category: "software", amount: "$180" })).toMatchObject({ amount_cents: 18000, description: "Theme", vendor: null });
+    expect(expenseInput.safeParse({ spent_on: "2026-11-20", description: "x", category: "software", amount: "0" }).success).toBe(false);
+  });
+});

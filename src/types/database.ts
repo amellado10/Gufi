@@ -715,6 +715,36 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      project_expenses: {
+        Row: {
+          id: string;
+          organization_id: string;
+          project_id: string;
+          spent_on: string;
+          description: string;
+          vendor: string | null;
+          category: Database["public"]["Enums"]["expense_category"];
+          amount_cents: number;
+          currency: string;
+          notes: string | null;
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          organization_id: string;
+          project_id: string;
+          spent_on: string;
+          description: string;
+          vendor?: string | null;
+          category?: Database["public"]["Enums"]["expense_category"];
+          amount_cents: number;
+          currency?: string;
+          notes?: string | null;
+          created_by?: string | null;
+        };
+        Update: Partial<Omit<Database["public"]["Tables"]["project_expenses"]["Insert"], "organization_id" | "project_id">>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -745,6 +775,7 @@ export type Database = {
       proposal_status: "draft" | "sent" | "viewed" | "accepted" | "declined" | "expired" | "superseded";
       task_status: "backlog" | "todo" | "in_progress" | "review" | "done";
       task_priority: "low" | "medium" | "high" | "urgent";
+      expense_category: "software" | "contractor" | "advertising" | "hosting" | "assets" | "travel" | "other";
       lead_source: "referral" | "partner" | "website" | "outbound" | "marketing" | "existing_client" | "other";
       activity_kind: "note" | "call" | "email" | "meeting" | "stage_change";
     };

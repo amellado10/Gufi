@@ -147,3 +147,15 @@ export async function listProjectSplits(organizationId: string) {
   }
   return byProject;
 }
+
+export async function listProjectExpenses(organizationId: string, projectId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("project_expenses")
+    .select("id, spent_on, description, vendor, category, amount_cents, currency, notes, created_by")
+    .eq("organization_id", organizationId)
+    .eq("project_id", projectId)
+    .order("spent_on", { ascending: false });
+  if (error) throw new Error(`Could not load expenses: ${error.message}`);
+  return data ?? [];
+}

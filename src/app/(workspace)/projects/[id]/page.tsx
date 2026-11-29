@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CircleCheck, Clock, SquareKanban, Pencil, UserMinus } from "lucide-react";
+import { CircleCheck, Clock, SquareKanban, Pencil, Trash, UserMinus } from "lucide-react";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { can, ROLE_LABELS } from "@/lib/roles";
@@ -11,7 +11,10 @@ import { AssignForm } from "@/features/projects/assign-form";
 import { getProjectDetail } from "@/features/projects/queries";
 import { PROJECT_STATUS, PROJECT_STATUSES } from "@/features/projects/status";
 import { getRoster, memberLabel } from "@/features/workspace/roster";
-import { getProjectFinance, getProjectSplit } from "@/features/finance/queries";
+import { getProjectFinance, getProjectSplit, listProjectExpenses } from "@/features/finance/queries";
+import { deleteProjectExpenseAction } from "@/features/finance/actions";
+import { categoryLabel } from "@/features/finance/expenses";
+import { ExpenseForm, MoneyForm } from "@/features/finance/money-forms";
 import { SplitEditor } from "@/features/finance/split-editor";
 import { listPartnerOptions } from "@/features/pipeline/queries";
 import { formatMoney } from "@/lib/money";
@@ -33,8 +36,13 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
     canSeeFinances ? getProjectFinance(ws.organization.id, id) : Promise.resolve(null),
   ]);
   if (!project) notFound();
-  const split = finance && can(ws.role, "partners:read") ? await getProjectSplit(ws.organization.id, id, finance) : null;
-  const partnerOptions = split ? await listPartnerOptions(ws.organization.id) : [];
+  const isAdmin = can(ws.role, "partners:read");
+  const canEditMoney = can(ws.role, "finance:read");
+  const split = finance && isAdmin ? await getProjectSplit(ws.organization.id, id, finance) : null;
+  const partnerOptions = isAdmin ? await listPartnerOptions(ws.organization.id) : [];
+  const expenses = canSeeFinances ? await listProjectExpenses(ws.organization.id, id) : [];
+  const expensesTotal = expenses.reduce((a, e) => a + Number(e.amount_cents), 0);
+  const commissionsTotal = split ? split.lines.reduce((a, l) => a + Number(l.cents), 0) : 0;
   const money = (cents: number | bigint) => formatMoney({ cents, currency: finance?.currency ?? ws.organization.default_currency });
 
   const s = PROJECT_STATUS[project.status];
@@ -139,7 +147,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           {finance && (
             <Card
               title="Money"
-              description={`From the ${formatDay(finance.as_of)} import (QuickBooks). Not live.`}
+              description={finance.source === "Entered in Güfi OS" ? `Entered in Güfi OS · updated ${formatDay(finance.as_of)}.` : `${finance.source} · as of ${formatDay(finance.as_of)}.`}
               action={
                 finance.outstanding_cents > 0 ? (
                   <Badge tone="warning" icon={Clock}>
@@ -182,25 +190,110 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                 </div>
               </dl>
               {finance.notes && <p className="mt-4 border-t border-border pt-4 text-[13px] text-muted-foreground">{finance.notes}</p>}
+              {canEditMoney && (
+                <details className="mt-4 border-t border-border pt-4">
+                  <summary className="cursor-pointer text-sm font-semibold text-link hover:underline">Edit money</summary>
+                  <div className="mt-4">
+                    <MoneyForm
+                      projectId={id}
+                      defaults={{
+                        contract: (finance.contract_cents / 100).toFixed(2),
+                        tax_rate_bps: String(finance.tax_rate_bps ?? 700),
+                        collected: finance.collected_cents !== null ? (finance.collected_cents / 100).toFixed(2) : "",
+                        invoice_ref: finance.invoice_ref ?? "",
+                        payment_due_date: finance.payment_due_date ?? "",
+                        notes: finance.notes ?? "",
+                      }}
+                    />
+                  </div>
+                </details>
+              )}
+            </Card>
+          )}
+          {!finance && canEditMoney && (
+            <Card title="Money" description="No contract recorded for this project yet. Admins and finance only.">
+              <MoneyForm projectId={id} defaults={{}} />
             </Card>
           )}
 
-          {split && finance && (
+          {isAdmin && (
             <Card
-              title="Split"
-              description="15% to whoever brought the client; the rest is split between the people who did the work, and Güfi keeps what's left. On the contract before tax, payable as it's collected. Admins only."
+              title="Commission"
+              description="15% to whoever brought the client; the rest is shared between the people who did the work, and Güfi keeps what's left. On the contract before tax, payable as it's collected. Changing who brought the client also updates the deal. Admins only."
               padded={false}
             >
-              <SplitEditor
-                projectId={id}
-                contractCents={finance.contract_cents}
-                currency={finance.currency}
-                partners={partnerOptions}
-                initial={{
-                  origination: split.lines.find((l) => l.role === "origination")?.partnerId ?? null,
-                  team: split.lines.filter((l) => l.role === "delivery").map((l) => ({ partnerId: l.partnerId, percentBps: l.percentBps })),
-                }}
-              />
+              {split && finance ? (
+                <SplitEditor
+                  projectId={id}
+                  contractCents={finance.contract_cents}
+                  currency={finance.currency}
+                  partners={partnerOptions}
+                  initial={{
+                    origination: split.lines.find((l) => l.role === "origination")?.partnerId ?? null,
+                    team: split.lines.filter((l) => l.role === "delivery").map((l) => ({ partnerId: l.partnerId, percentBps: l.percentBps })),
+                  }}
+                />
+              ) : (
+                <p className="px-5 py-4 text-sm text-muted-foreground">Set the contract in Money first; commissions are a percentage of it.</p>
+              )}
+            </Card>
+          )}
+
+          {canSeeFinances && (
+            <Card title="Expenses" description="Costs paid for this project: software, contractors, ads… Amounts as paid, in USD." padded={false}>
+              {expenses.length > 0 && (
+                <ul className="divide-y divide-border">
+                  {expenses.map((x) => (
+                    <li key={x.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3 text-sm">
+                      <span className="tabular w-20 shrink-0 text-xs text-muted-foreground">{formatDay(x.spent_on, today)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{x.description}</span>
+                        <span className="block text-xs text-muted-foreground">{[categoryLabel(x.category), x.vendor].filter(Boolean).join(" · ")}</span>
+                      </span>
+                      <span className="tabular font-semibold">{money(Number(x.amount_cents))}</span>
+                      {(canEditMoney || x.created_by === ws.user.id) && (
+                        <form action={deleteProjectExpenseAction.bind(null, x.id, id)}>
+                          <button type="submit" aria-label={`Delete expense ${x.description}`} className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-status-critical">
+                            <Trash aria-hidden className="size-3.5" />
+                          </button>
+                        </form>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {finance && (
+                <dl className="tabular space-y-1.5 border-t border-border bg-muted px-5 py-4 text-sm">
+                  <div className="flex justify-between">
+                    <dt>Contract (before tax)</dt>
+                    <dd>{money(finance.contract_cents)}</dd>
+                  </div>
+                  {isAdmin && (
+                    <div className="flex justify-between">
+                      <dt>Commissions</dt>
+                      <dd>− {money(commissionsTotal)}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <dt>Expenses</dt>
+                    <dd>− {money(expensesTotal)}</dd>
+                  </div>
+                  <div className="flex justify-between border-t border-border pt-2 font-bold">
+                    <dt>{isAdmin ? "Güfi keeps" : "Before commissions"}</dt>
+                    <dd className={finance.contract_cents - (isAdmin ? commissionsTotal : 0) - expensesTotal < 0 ? "text-status-critical" : ""}>
+                      {money(finance.contract_cents - (isAdmin ? commissionsTotal : 0) - expensesTotal)}
+                      {finance.contract_cents > 0 && (
+                        <span className="ml-1.5 font-normal text-muted-foreground">
+                          ({Math.round(((finance.contract_cents - (isAdmin ? commissionsTotal : 0) - expensesTotal) / finance.contract_cents) * 100)}%)
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+              <div className="border-t border-border p-5">
+                <ExpenseForm projectId={id} today={today} />
+              </div>
             </Card>
           )}
 

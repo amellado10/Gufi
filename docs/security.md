@@ -61,3 +61,8 @@ Verify those once a development Supabase project is connected.
   Google is displayed as plain text; links are limited to google.com.
 - Meetings (`events`): team-visible unless private (creator, invitees, admins); only the creator
   or an admin edits/deletes; invitees must be members (`tests/db/calendar.test.ts`).
+- Team calendars (`team_calendars`): any member sees them (owner decision); only admins add, and
+  only with their own Google connection. The server reads them with that admin's token, which
+  members' requests receive **encrypted** from `team_calendar_sources()` and can't use without
+  the server key. Google private/confidential events are dropped (`tests/db/team-calendars.test.ts`,
+  `tests/unit/team-calendars.test.ts`).

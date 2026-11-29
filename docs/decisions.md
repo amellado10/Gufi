@@ -111,3 +111,19 @@
 - Server env vars: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` (server-only).
 - Later: write access (create events, invites) only with explicit approval per action; team
   availability/busy times; recurring meetings.
+
+## 2026-11-29: Team calendars (Camila, Daniel…)
+
+- Owner decisions: teammates' Google calendars are added **through an admin's own Google
+  account** (no need to invite them yet), and **the whole workspace sees full details** of those
+  calendars. This replaces "Google events are shown only to their owner" for calendars an admin
+  explicitly adds as team calendars; personal connections stay personal.
+- `team_calendars` (org, calendar address, label, the admin connection used). Admins add with
+  their own connection only (RLS) after Güfi OS checks Google lets that connection read the
+  calendar; admins remove; disconnecting Google removes the team calendars read through it.
+- Events are read live on the server for any member's view, through the adding admin's encrypted
+  token (`team_calendar_sources()` returns it encrypted to members; only the server holds
+  `GOOGLE_TOKEN_KEY`). Never stored. Google `private`/`confidential` events are never shown; team
+  events don't link to Google (other members can't open them there).
+- If a teammate's details aren't shared, they share their calendar with the admin in Google
+  Calendar ("See all event details").

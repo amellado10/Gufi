@@ -4,7 +4,8 @@ import { Check, ChevronLeft, ChevronRight, LayoutGrid, List, Plus } from "lucide
 import { requireWorkspace } from "@/lib/auth";
 import { todayIn } from "@/lib/format";
 import { applyFilters, calendarQuery, groupByDay, monthGrid, monthLabel, parseFilters, parseMonth, shiftMonth, SOURCES, type CalendarSource, type CalendarView } from "@/features/calendar/model";
-import { availableSources, loadCalendarItems, loadGoogleCalendar } from "@/features/calendar/queries";
+import { availableSources, loadCalendarItems, loadGoogleCalendar, loadTeamCalendars } from "@/features/calendar/queries";
+import { TeamCalendarsCard } from "@/features/calendar/team-calendars-card";
 import { GOOGLE_RESULT, GoogleCard } from "@/features/calendar/google-card";
 import { Agenda, MonthGrid } from "@/features/calendar/views";
 import { SOURCE_STYLE } from "@/features/calendar/source-style";
@@ -27,8 +28,15 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
 
   const weeks = monthGrid(month);
   const range = { from: weeks[0][0], to: weeks[weeks.length - 1][6] };
-  const [items, google] = await Promise.all([loadCalendarItems(ws, range, shown), loadGoogleCalendar(ws, range, shown.includes("google"))]);
-  const all = applyFilters([...items, ...(google.state === "connected" ? google.items : [])], { ...filters, show: shown });
+  const [items, google, team] = await Promise.all([
+    loadCalendarItems(ws, range, shown),
+    loadGoogleCalendar(ws, range, shown.includes("google")),
+    loadTeamCalendars(ws, range, shown.includes("team")),
+  ]);
+  // Your own calendar may also be a team calendar: show it once (as the team copy).
+  const teamIds = new Set(team.statuses.map((s) => s.calendarId));
+  const personal = google.state === "connected" && !(google.email && teamIds.has(google.email.toLowerCase()) && shown.includes("team")) ? google.items : [];
+  const all = applyFilters([...items, ...personal, ...team.items], { ...filters, show: shown });
   const days = weeks.flat();
   const byDay = groupByDay(all, days);
   const monthDays = days.filter((d) => d.startsWith(month));
@@ -66,6 +74,15 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
       )}
       <div className="mb-4">
         <GoogleCard google={google} timeZone={tz} isAdmin={ws.role === "admin"} />
+      </div>
+      <div className="mb-4">
+        <TeamCalendarsCard
+          statuses={team.statuses}
+          loaded={team.loaded}
+          isAdmin={ws.role === "admin"}
+          canAdd={google.state === "connected" || google.state === "error"}
+          googleReady={google.state !== "not_configured"}
+        />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">

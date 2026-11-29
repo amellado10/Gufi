@@ -3,11 +3,12 @@
 
 import { addDays } from "@/lib/format";
 
-export type CalendarSource = "meeting" | "google" | "task" | "project" | "deal" | "proposal" | "payment";
+export type CalendarSource = "meeting" | "google" | "team" | "task" | "project" | "deal" | "proposal" | "payment";
 
 export const SOURCES: { key: CalendarSource; label: string }[] = [
   { key: "meeting", label: "Meetings" },
   { key: "google", label: "Google Calendar" },
+  { key: "team", label: "Team calendars" },
   { key: "task", label: "Tasks" },
   { key: "project", label: "Projects" },
   { key: "deal", label: "Deals" },

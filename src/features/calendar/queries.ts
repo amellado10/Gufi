@@ -9,6 +9,7 @@ import { decryptSecret } from "@/integrations/google/crypto";
 import { accessTokenFrom, googleConfigured, GoogleReconnectNeeded } from "@/integrations/google/oauth";
 import { listGoogleEvents, normalizeGoogleEvent } from "@/integrations/google/calendar";
 import type { CalendarItem, CalendarSource } from "./model";
+import { readTeamCalendars } from "./team";
 
 // Everything is read with the signed-in person's own session: RLS decides what they see, and the
 // role checks below only skip queries their role could never use.
@@ -24,7 +25,7 @@ function lastDay(startsAt: string, endsAt: string, timeZone: string) {
 }
 
 export function availableSources(ws: Workspace): CalendarSource[] {
-  const sources: CalendarSource[] = ["meeting", "google", "task", "project"];
+  const sources: CalendarSource[] = ["meeting", "google", "team", "task", "project"];
   if (can(ws.role, "pipeline:read")) sources.push("deal", "proposal");
   if (can(ws.role, "finance:read")) sources.push("payment");
   return sources;
@@ -270,4 +271,25 @@ export async function eventFormOptions(organizationId: string) {
     clients: (clients ?? []).map((c) => ({ value: c.id, label: c.name })),
     projects: (projects ?? []).map((p) => ({ value: p.id, label: name(p.client) ? `${p.name} · ${name(p.client)}` : p.name })),
   };
+}
+
+// Team calendars (any member): read live through the adding admin's connection, never stored.
+export async function loadTeamCalendars(ws: Workspace, range: Range, fetchEvents: boolean) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("team_calendar_sources", { p_org: ws.organization.id });
+  if (error) throw new Error(`Could not load team calendars: ${error.message}`);
+  const sources = data ?? [];
+  const tz = ws.organization.timezone;
+  if (!googleConfigured() || !fetchEvents) {
+    return { items: [] as CalendarItem[], statuses: sources.map((s) => ({ id: s.id, calendarId: s.calendar_id, label: s.label, state: googleConfigured() ? ("ok" as const) : ("error" as const), events: 0 })), loaded: false };
+  }
+  const timeMin = zonedTimeToUtc(range.from, tz);
+  const timeMax = zonedTimeToUtc(addDays(range.to, 1), tz);
+  const result = await readTeamCalendars(sources, {
+    accessToken: (ciphertext) => accessTokenFrom(decryptSecret(ciphertext)),
+    listEvents: (token, calendarId) => listGoogleEvents(token, { timeMin, timeMax, timeZone: tz }, calendarId),
+    timeZone: tz,
+    viewerEmail: ws.user.email,
+  });
+  return { ...result, loaded: true };
 }

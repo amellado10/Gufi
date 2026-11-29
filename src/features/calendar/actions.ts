@@ -8,7 +8,8 @@ import { friendlyDbError } from "@/lib/db-errors";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/components/ui/form";
 import { decryptSecret } from "@/integrations/google/crypto";
-import { revokeToken } from "@/integrations/google/oauth";
+import { accessTokenFrom, GoogleReconnectNeeded, revokeToken } from "@/integrations/google/oauth";
+import { checkCalendarAccess } from "@/integrations/google/calendar";
 import { eventFields, eventRow } from "./schema";
 
 // Runs as the signed-in person: RLS decides who may add, change or delete a meeting.
@@ -91,4 +92,66 @@ export async function disconnectGoogleAction() {
   await supabase.rpc("disconnect_calendar");
   revalidatePath("/calendar");
   redirect("/calendar?google=disconnected");
+}
+
+const teamCalendarInput = z.object({
+  calendar_id: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(320, "That address is too long.")
+    .regex(/^[^\s@]+@[^\s@]+$/, "Use the calendar's address, like daniel@gufi.io."),
+  label: z.string().trim().min(1, "Give it a short name, like Daniel.").max(80, "Keep the name under 80 characters."),
+});
+
+// Admins add a teammate's Google calendar for the whole workspace, read through their OWN
+// connection. We check Google lets that connection read it before saving.
+export async function addTeamCalendarAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const ws = await requireWorkspace();
+  const raw = formValues(form);
+  if (ws.role !== "admin") return { message: "Only admins can add team calendars.", values: raw };
+  const parsed = teamCalendarInput.safeParse(raw);
+  if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors, values: raw };
+  const { calendar_id, label } = parsed.data;
+
+  const supabase = await createClient();
+  const [{ data: connection }, { data: ciphertext }] = await Promise.all([
+    supabase.from("calendar_connections").select("status, google_email").eq("user_id", ws.user.id).maybeSingle(),
+    supabase.rpc("calendar_token"),
+  ]);
+  if (!connection || !ciphertext) return { message: "Connect your own Google Calendar first (button above).", values: raw };
+  if (connection.status !== "connected") return { message: "Reconnect your Google Calendar first (button above).", values: raw };
+
+  try {
+    const token = await accessTokenFrom(decryptSecret(ciphertext));
+    const access = await checkCalendarAccess(token, calendar_id);
+    if (access !== "ok") {
+      const you = connection.google_email || "your Google account";
+      return {
+        message: `You can't see ${label}'s calendar details yet. In Google Calendar, ${label} opens Settings → their calendar → "Share with specific people", adds ${you} and chooses "See all event details". Then try again.`,
+        values: raw,
+      };
+    }
+  } catch (e) {
+    if (e instanceof GoogleReconnectNeeded) {
+      await supabase.rpc("set_calendar_status", { p_status: "needs_reconnect", p_error: "Google asked to connect again." });
+      return { message: "Google asked you to connect again. Use Reconnect above, then add the calendar.", values: raw };
+    }
+    return { message: "Couldn't reach Google Calendar. Try again in a minute.", values: raw };
+  }
+
+  const { error } = await supabase
+    .from("team_calendars")
+    .insert({ organization_id: ws.organization.id, connection_user_id: ws.user.id, calendar_id, label, created_by: ws.user.id });
+  if (error) return { message: error.code === "23505" ? "That calendar is already on the list." : friendlyDbError(error, "team calendar"), values: raw };
+  revalidatePath("/calendar");
+  return { ok: true, message: `${label}'s calendar added. Everyone in the workspace now sees it.` };
+}
+
+export async function removeTeamCalendarAction(id: string) {
+  const ws = await requireWorkspace();
+  if (!z.uuid().safeParse(id).success) return;
+  const supabase = await createClient();
+  await supabase.from("team_calendars").delete().eq("organization_id", ws.organization.id).eq("id", id);
+  revalidatePath("/calendar");
 }

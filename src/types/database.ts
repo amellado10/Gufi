@@ -822,9 +822,19 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      team_calendars: {
+        Row: { id: string; organization_id: string; connection_user_id: string; calendar_id: string; label: string; created_by: string | null } & Timestamps;
+        Insert: { id?: string; organization_id: string; connection_user_id: string; calendar_id: string; label: string; created_by?: string | null };
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
+      team_calendar_sources: {
+        Args: { p_org: string };
+        Returns: { id: string; calendar_id: string; label: string; connection_user_id: string; connection_status: string; token_ciphertext: string | null }[];
+      };
       save_calendar_connection: { Args: { p_google_email: string; p_token_ciphertext: string }; Returns: undefined };
       calendar_token: { Args: Record<string, never>; Returns: string | null };
       set_calendar_status: { Args: { p_status: "connected" | "needs_reconnect"; p_error?: string | null }; Returns: undefined };

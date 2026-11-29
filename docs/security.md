@@ -70,3 +70,9 @@ Verify those once a development Supabase project is connected.
   own connection (`calendar.events`), into their own calendar. The send button states the exact
   recipient count; internal notes are never sent. Guests (`event_guests`) follow the meeting's
   visibility and only the creator or an admin manages them (`tests/db/meeting-invites.test.ts`).
+- Invoices (`invoices`, `invoice_items`, `invoice_payments`, `retainers`): admins and finance only.
+  Totals, number, status, link token and void fields can't be written directly (column grants);
+  issuing, voiding, schedule drafts and retainer drafts go through security-definer functions
+  that re-check the role. Issued invoices are locked by a trigger. The client link
+  (`get_shared_invoice`) returns public fields only (never internal notes), only for issued or
+  void invoices whose link is on (`tests/db/invoices.test.ts`).

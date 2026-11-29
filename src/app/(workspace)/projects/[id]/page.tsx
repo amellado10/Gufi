@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CircleCheck, Clock, SquareKanban, Pencil, Trash, UserMinus } from "lucide-react";
+import { CircleCheck, Clock, FileText, Plus, SquareKanban, Pencil, Trash, UserMinus } from "lucide-react";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { can, ROLE_LABELS } from "@/lib/roles";
@@ -18,6 +18,9 @@ import { ExpenseForm, MoneyForm } from "@/features/finance/money-forms";
 import { SplitEditor } from "@/features/finance/split-editor";
 import { listPartnerOptions } from "@/features/pipeline/queries";
 import { formatMoney } from "@/lib/money";
+import { createScheduleInvoicesAction } from "@/features/invoices/actions";
+import { displayStatus, invoiceNumber, STATUS as INVOICE_STATUS } from "@/features/invoices/model";
+import { listInvoices, scheduleToInvoice } from "@/features/invoices/queries";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,9 +28,10 @@ import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = { title: "Project" };
 
-export default async function ProjectPage({ params }: PageProps<"/projects/[id]">) {
+export default async function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
   const ws = await requireWorkspace();
   const { id } = await params;
+  const { schedule } = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
   const canSeeFinances = can(ws.role, "projects:finances");
   const [project, roster, finance] = await Promise.all([
@@ -44,6 +48,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const expensesTotal = expenses.reduce((a, e) => a + Number(e.amount_cents), 0);
   const commissionsTotal = split ? split.lines.reduce((a, l) => a + Number(l.cents), 0) : 0;
   const money = (cents: number | bigint) => formatMoney({ cents, currency: finance?.currency ?? ws.organization.default_currency });
+  const canInvoice = can(ws.role, "invoices:manage");
+  const [invoices, schedules] = canInvoice
+    ? await Promise.all([listInvoices(ws.organization.id, { projectId: id }), scheduleToInvoice(ws.organization.id, id)])
+    : [[], []];
 
   const s = PROJECT_STATUS[project.status];
   const today = todayIn(ws.organization.timezone);
@@ -182,13 +190,17 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                   <dd className="tabular font-semibold">{money(finance.outstanding_cents)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold text-muted-foreground">Invoice</dt>
-                  <dd>
-                    {finance.invoice_ref ?? "—"}
-                    {finance.payment_due_date && <span className="block text-xs text-muted-foreground">Due {formatDay(finance.payment_due_date, today)}</span>}
-                  </dd>
+                  <dt className="text-xs font-semibold text-muted-foreground">Invoiced in Güfi OS</dt>
+                  <dd className="tabular">{money(finance.invoiced_cents)}</dd>
                 </div>
               </dl>
+              {(finance.invoice_ref || finance.payment_due_date || (finance.opening_collected_cents ?? 0) > 0) && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {finance.opening_collected_cents !== null && finance.opening_collected_cents > 0 && `Includes ${money(finance.opening_collected_cents)} collected before Güfi OS invoices. `}
+                  {finance.invoice_ref && `Earlier invoice: ${finance.invoice_ref}. `}
+                  {finance.payment_due_date && `Due ${formatDay(finance.payment_due_date, today)}.`}
+                </p>
+              )}
               {finance.notes && <p className="mt-4 border-t border-border pt-4 text-[13px] text-muted-foreground">{finance.notes}</p>}
               {canEditMoney && (
                 <details className="mt-4 border-t border-border pt-4">
@@ -199,7 +211,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                       defaults={{
                         contract: (finance.contract_cents / 100).toFixed(2),
                         tax_rate_bps: String(finance.tax_rate_bps ?? 700),
-                        collected: finance.collected_cents !== null ? (finance.collected_cents / 100).toFixed(2) : "",
+                        collected: finance.opening_collected_cents !== null ? (finance.opening_collected_cents / 100).toFixed(2) : "",
                         invoice_ref: finance.invoice_ref ?? "",
                         payment_due_date: finance.payment_due_date ?? "",
                         notes: finance.notes ?? "",
@@ -214,6 +226,60 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
             <Card title="Money" description="No contract recorded for this project yet. Admins and finance only.">
               <MoneyForm projectId={id} defaults={{}} />
             </Card>
+          )}
+
+          {canInvoice && (
+            <section id="invoices" className="scroll-mt-20">
+              <Card
+                title="Invoices"
+                description="Payments recorded on these invoices update the project's money."
+                padded={false}
+                action={
+                  <ButtonLink href={`/invoices/new?project=${id}`} size="sm" variant="secondary">
+                    <Plus aria-hidden className="size-3.5" /> New invoice
+                  </ButtonLink>
+                }
+              >
+                {schedule && (
+                  <p role="status" className="border-b border-border bg-pink-25 px-5 py-2.5 text-sm">
+                    {schedule === "error" ? "Couldn't create the invoices from the payment schedule." : `${schedule} draft invoice${schedule === "1" ? "" : "s"} created from the payment schedule. Review and issue each one when it's due.`}
+                  </p>
+                )}
+                {schedules
+                  .filter((p) => p.remaining > 0)
+                  .map((p) => (
+                    <form key={p.id} action={createScheduleInvoicesAction.bind(null, p.id, id)} className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3 text-sm">
+                      <span className="min-w-60 flex-1">
+                        Proposal P-{String(p.number).padStart(4, "0")} has {p.remaining} payment{p.remaining === 1 ? "" : "s"} in its schedule without an invoice.
+                      </span>
+                      <button type="submit" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-semibold text-primary-foreground hover:bg-primary-hover">
+                        <FileText aria-hidden className="size-3.5" /> Create draft invoices
+                      </button>
+                    </form>
+                  ))}
+                {invoices.length === 0 ? (
+                  <p className="px-5 py-4 text-sm text-muted-foreground">No invoices for this project yet.</p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {invoices.map((inv) => {
+                      const st = INVOICE_STATUS[displayStatus(inv, today)];
+                      return (
+                        <li key={inv.id}>
+                          <Link href={`/invoices/${inv.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm hover:bg-muted">
+                            <span className="tabular w-24 font-semibold text-link">{invoiceNumber(inv.number)}</span>
+                            <span className="tabular flex-1 text-muted-foreground">{inv.due_date ? `Due ${formatDay(inv.due_date, today)}` : "Not issued"}</span>
+                            <span className="tabular">{formatMoney({ cents: inv.total_cents, currency: inv.currency })}</span>
+                            <Badge tone={st.tone} icon={st.icon}>
+                              {st.label}
+                            </Badge>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Card>
+            </section>
           )}
 
           {isAdmin && (

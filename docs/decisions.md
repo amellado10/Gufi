@@ -148,3 +148,32 @@
   video link), the chosen client's contacts and any other emails (people not yet in Güfi OS).
   The button names the exact count ("Add meeting & send invite to 3 people"). If Google fails, the
   meeting is still saved and the page says the invite wasn't sent, with the card to retry.
+
+## 2026-11-29: Invoices
+
+- Owner decisions: (1) official tax invoices (DGI / factura electrónica) are issued in another
+  system; a Güfi OS invoice is what the client sees and pays against, can store the official
+  number and date, and says "Documento no fiscal…" until it has one. (2) Invoices and payments
+  drive each project's collected / outstanding from now on. (3) Clients get a secure link
+  `/i/<token>` (print to PDF); sending opens the person's own email / WhatsApp. (4) Sources:
+  proposal payment schedules, manual invoices, monthly retainers (drafts only).
+- Life cycle: draft (editable) → **Issue** (explicit, confirmation shows the total) assigns the
+  next number INV-0001 (gap-free, per workspace, in the same transaction), dates and the link,
+  and locks the invoice → payments (partly paid / paid; overdue after the due date) → or **Void**
+  with a reason (keeps its number; its payments stop counting). Issued invoices are never edited
+  or deleted; only the fiscal number/date, internal note and link on/off can change.
+- Money: integer cents; subtotal / ITBMS (half-up) / total and paid are computed by the database
+  from the lines and payments. Payments only on issued invoices and never above the balance.
+- Project money: the amounts recorded before invoices became `opening_collected_cents` /
+  `opening_outstanding_cents` (migration 0014 copies them, so nothing changes on day one).
+  collected = opening + payments on the project's non-void invoices; outstanding = contract +
+  ITBMS − collected (or opening outstanding − payments when the tax isn't known). The Money form's
+  "Collected" now edits the opening balance. `invoiced_cents` = issued, non-void invoice totals.
+- Payment schedule → one draft per milestone (once), splitting the accepted subtotal (incl.
+  chosen optional items) exactly; each draft adds the proposal's tax rate (so tax can differ from
+  the proposal by a cent per invoice from rounding).
+- Retainers: opening Invoices creates due monthly drafts (current month + missed, max 3 back,
+  once per month). Nothing is issued or sent automatically.
+- Access: admins and finance only (RLS). PMs see a project's invoiced / collected / to collect
+  through project finances. Workspace invoice details (legal name, RUC, address, payment
+  instructions) are set in Settings by admins.

@@ -77,11 +77,15 @@ export async function saveProjectMoneyAction(projectId: string, _prev: FormState
   const parsed = moneyInput.safeParse(raw);
   if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors, values: raw };
   const supabase = await createClient();
+  // What's typed is the balance before Güfi OS invoices; the database adds invoice payments on top.
+  const { collected_cents, outstanding_cents, ...rest } = parsed.data;
   const { error } = await supabase.from("project_finances").upsert(
     {
       project_id: projectId,
       organization_id: ws.organization.id,
-      ...parsed.data,
+      ...rest,
+      opening_collected_cents: collected_cents,
+      opening_outstanding_cents: outstanding_cents,
       as_of: todayIn(ws.organization.timezone),
       source: "Entered in Güfi OS",
     },

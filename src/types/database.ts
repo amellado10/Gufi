@@ -13,9 +13,29 @@ export type Database = {
   public: {
     Tables: {
       organizations: {
-        Row: { id: string; name: string; slug: string; default_currency: string; timezone: string; locale: string } & Timestamps;
+        Row: {
+          id: string;
+          name: string;
+          slug: string;
+          default_currency: string;
+          timezone: string;
+          locale: string;
+          legal_name: string | null;
+          tax_id: string | null;
+          address: string | null;
+          payment_instructions: string | null;
+        } & Timestamps;
         Insert: { id?: string; name: string; slug: string; default_currency?: string; timezone?: string; locale?: string; created_at?: string; updated_at?: string };
-        Update: { name?: string; default_currency?: string; timezone?: string; locale?: string };
+        Update: {
+          name?: string;
+          default_currency?: string;
+          timezone?: string;
+          locale?: string;
+          legal_name?: string | null;
+          tax_id?: string | null;
+          address?: string | null;
+          payment_instructions?: string | null;
+        };
         Relationships: [];
       };
       profiles: {
@@ -199,6 +219,9 @@ export type Database = {
           as_of: string;
           source: string;
           notes: string | null;
+          opening_collected_cents: number | null;
+          opening_outstanding_cents: number | null;
+          invoiced_cents: number;
         } & Timestamps;
         Insert: {
           project_id: string;
@@ -207,7 +230,9 @@ export type Database = {
           contract_cents: number;
           tax_rate_bps?: number | null;
           collected_cents?: number | null;
-          outstanding_cents: number;
+          outstanding_cents?: number;
+          opening_collected_cents?: number | null;
+          opening_outstanding_cents?: number | null;
           invoice_ref?: string | null;
           payment_due_date?: string | null;
           as_of: string;
@@ -835,6 +860,179 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      invoices: {
+        Row: {
+          id: string;
+          organization_id: string;
+          number: number | null;
+          status: Database["public"]["Enums"]["invoice_status"];
+          client_id: string;
+          project_id: string | null;
+          proposal_id: string | null;
+          proposal_milestone_id: string | null;
+          retainer_id: string | null;
+          period_start: string | null;
+          language: "es" | "en";
+          currency: string;
+          tax_rate_bps: number;
+          subtotal_cents: number;
+          tax_cents: number;
+          total_cents: number;
+          paid_cents: number;
+          issue_date: string | null;
+          due_date: string | null;
+          client_note: string | null;
+          internal_note: string | null;
+          fiscal_number: string | null;
+          fiscal_date: string | null;
+          public_token: string | null;
+          link_revoked_at: string | null;
+          sent_at: string | null;
+          first_viewed_at: string | null;
+          void_reason: string | null;
+          voided_at: string | null;
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          organization_id: string;
+          client_id: string;
+          project_id?: string | null;
+          language?: "es" | "en";
+          currency?: string;
+          tax_rate_bps?: number;
+          issue_date?: string | null;
+          due_date?: string | null;
+          client_note?: string | null;
+          internal_note?: string | null;
+          created_by?: string | null;
+        };
+        Update: {
+          client_id?: string;
+          project_id?: string | null;
+          language?: "es" | "en";
+          currency?: string;
+          tax_rate_bps?: number;
+          issue_date?: string | null;
+          due_date?: string | null;
+          client_note?: string | null;
+          internal_note?: string | null;
+          fiscal_number?: string | null;
+          fiscal_date?: string | null;
+          link_revoked_at?: string | null;
+          sent_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invoices_organization_id_client_id_fkey";
+            columns: ["organization_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "invoices_organization_id_project_id_fkey";
+            columns: ["organization_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      invoice_items: {
+        Row: { id: string; organization_id: string; invoice_id: string; position: number; description: string; quantity_hundredths: number; unit_price_cents: number; line_total_cents: number };
+        Insert: { id?: string; organization_id: string; invoice_id: string; position: number; description: string; quantity_hundredths?: number; unit_price_cents: number };
+        Update: { position?: number; description?: string; quantity_hundredths?: number; unit_price_cents?: number };
+        Relationships: [];
+      };
+      invoice_payments: {
+        Row: {
+          id: string;
+          organization_id: string;
+          invoice_id: string;
+          paid_on: string;
+          amount_cents: number;
+          method: Database["public"]["Enums"]["payment_method"];
+          reference: string | null;
+          note: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          invoice_id: string;
+          paid_on: string;
+          amount_cents: number;
+          method?: Database["public"]["Enums"]["payment_method"];
+          reference?: string | null;
+          note?: string | null;
+          created_by?: string | null;
+        };
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "invoice_payments_organization_id_invoice_id_fkey";
+            columns: ["organization_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      retainers: {
+        Row: {
+          id: string;
+          organization_id: string;
+          client_id: string;
+          project_id: string | null;
+          title: string;
+          amount_cents: number;
+          currency: string;
+          tax_rate_bps: number;
+          language: "es" | "en";
+          day_of_month: number;
+          due_days: number;
+          starts_on: string;
+          ends_on: string | null;
+          active: boolean;
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          organization_id: string;
+          client_id: string;
+          project_id?: string | null;
+          title: string;
+          amount_cents: number;
+          currency?: string;
+          tax_rate_bps?: number;
+          language?: "es" | "en";
+          day_of_month?: number;
+          due_days?: number;
+          starts_on: string;
+          ends_on?: string | null;
+          active?: boolean;
+          created_by?: string | null;
+        };
+        Update: Partial<Omit<Database["public"]["Tables"]["retainers"]["Insert"], "organization_id" | "id">>;
+        Relationships: [
+          {
+            foreignKeyName: "retainers_organization_id_client_id_fkey";
+            columns: ["organization_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "retainers_organization_id_project_id_fkey";
+            columns: ["organization_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
       team_calendars: {
         Row: { id: string; organization_id: string; connection_user_id: string; calendar_id: string; label: string; created_by: string | null } & Timestamps;
         Insert: { id?: string; organization_id: string; connection_user_id: string; calendar_id: string; label: string; created_by?: string | null };
@@ -844,6 +1042,12 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      issue_invoice: { Args: { p_invoice: string; p_issue_date?: string | null; p_due_date?: string | null }; Returns: number };
+      void_invoice: { Args: { p_invoice: string; p_reason: string }; Returns: undefined };
+      create_schedule_invoices: { Args: { p_proposal: string }; Returns: number };
+      generate_retainer_invoices: { Args: { p_org: string }; Returns: number };
+      get_shared_invoice: { Args: { p_token: string }; Returns: Json };
+      mark_shared_invoice_viewed: { Args: { p_token: string }; Returns: undefined };
       team_calendar_sources: {
         Args: { p_org: string };
         Returns: { id: string; calendar_id: string; label: string; connection_user_id: string; connection_status: string; token_ciphertext: string | null }[];
@@ -882,6 +1086,8 @@ export type Database = {
       expense_category: "software" | "contractor" | "advertising" | "hosting" | "assets" | "travel" | "other";
       lead_source: "referral" | "partner" | "website" | "outbound" | "marketing" | "existing_client" | "other";
       activity_kind: "note" | "call" | "email" | "meeting" | "stage_change";
+      invoice_status: "draft" | "issued" | "void";
+      payment_method: "transfer" | "yappy" | "card" | "cash" | "check" | "other";
     };
     CompositeTypes: { [_ in never]: never };
   };

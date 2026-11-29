@@ -3,6 +3,8 @@ import { requirePermission } from "@/lib/auth";
 import { initials } from "@/lib/format";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES } from "@/lib/roles";
 import { OrganizationForm } from "@/features/settings/organization-form";
+import { InvoiceDetailsForm } from "@/features/invoices/forms";
+import { createClient } from "@/lib/supabase/server";
 import { getRoster, memberLabel } from "@/features/workspace/roster";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -13,6 +15,11 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const ws = await requirePermission("settings:manage");
   const roster = await getRoster(ws.organization.id);
+  const { data: billing } = await (await createClient())
+    .from("organizations")
+    .select("legal_name, tax_id, address, payment_instructions")
+    .eq("id", ws.organization.id)
+    .single();
   const timezones = ["UTC", ...Intl.supportedValuesOf("timeZone")];
 
   return (
@@ -21,6 +28,17 @@ export default async function SettingsPage() {
       <div className="space-y-6">
         <Card title="Workspace">
           <OrganizationForm defaults={ws.organization} timezones={timezones} />
+        </Card>
+
+        <Card title="Invoice details" description="Printed on every invoice: who's billing, the tax ID and how clients can pay.">
+          <InvoiceDetailsForm
+            defaults={{
+              legal_name: billing?.legal_name ?? "",
+              tax_id: billing?.tax_id ?? "",
+              address: billing?.address ?? "",
+              payment_instructions: billing?.payment_instructions ?? "",
+            }}
+          />
         </Card>
 
         <Card

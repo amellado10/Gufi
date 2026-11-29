@@ -35,6 +35,7 @@ const PERMISSIONS = {
   "pipeline:write": ["admin", "project_manager", "marketing"],
   "tasks:see-all": ["admin", "project_manager"],
   "finance:read": ["admin", "finance"],
+  "invoices:manage": ["admin", "finance"],
   "projects:finances": ["admin", "finance", "project_manager"],
   "partners:read": ["admin"],
   "settings:manage": ["admin"],

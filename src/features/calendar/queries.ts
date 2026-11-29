@@ -102,7 +102,18 @@ export async function loadCalendarItems(ws: Workspace, range: Range, sources: Ca
           .limit(500)
       : null,
   ]);
-  for (const r of [meetings, tasks, projects, deals, proposals, payments]) {
+  const invoiceDue =
+    want("payment") && can(ws.role, "invoices:manage")
+      ? await supabase
+          .from("invoices")
+          .select("id, number, due_date, total_cents, paid_cents, currency, client:clients(name)")
+          .eq("organization_id", org)
+          .eq("status", "issued")
+          .gte("due_date", range.from)
+          .lte("due_date", range.to)
+          .limit(500)
+      : null;
+  for (const r of [meetings, tasks, projects, deals, proposals, payments, invoiceDue]) {
     if (r?.error) throw new Error(`Could not load the calendar: ${r.error.message}`);
   }
 
@@ -197,6 +208,21 @@ export async function loadCalendarItems(ws: Workspace, range: Range, sources: Ca
       day: f.payment_due_date,
       href: `/projects/${f.project_id}`,
       mine: f.project?.owner_id === me,
+    });
+  }
+
+  for (const inv of (invoiceDue?.data ?? []) as unknown as { id: string; number: number; due_date: string; total_cents: number; paid_cents: number; currency: string; client: { name: string } | null }[]) {
+    const balance = inv.total_cents - inv.paid_cents;
+    if (balance <= 0) continue;
+    items.push({
+      id: `invoice:${inv.id}`,
+      source: "payment",
+      kindLabel: "Invoice due",
+      title: `INV-${String(inv.number).padStart(4, "0")}`,
+      subtitle: [inv.client?.name, `${formatMoney({ cents: balance, currency: inv.currency })} due`].filter(Boolean).join(" · "),
+      day: inv.due_date,
+      href: `/invoices/${inv.id}`,
+      mine: false,
     });
   }
 

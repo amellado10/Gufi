@@ -51,10 +51,12 @@ export type ProjectFinanceRow = {
   as_of: string;
   source: string;
   notes: string | null;
+  opening_collected_cents: number | null;
+  invoiced_cents: number;
 };
 
 const FINANCE_COLUMNS =
-  "project_id, currency, contract_cents, tax_rate_bps, tax_cents, collected_cents, outstanding_cents, invoice_ref, payment_due_date, as_of, source, notes";
+  "project_id, currency, contract_cents, tax_rate_bps, tax_cents, collected_cents, outstanding_cents, invoice_ref, payment_due_date, as_of, source, notes, opening_collected_cents, invoiced_cents";
 
 export async function listProjectFinances(organizationId: string) {
   const supabase = await createClient();

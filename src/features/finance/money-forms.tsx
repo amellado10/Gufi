@@ -24,7 +24,15 @@ export function MoneyForm({ projectId, defaults }: { projectId: string; defaults
             { value: "0", label: "0% (foreign / exempt)" },
           ]}
         />
-        <TextField label="Collected so far (incl. ITBMS)" name="collected" inputMode="decimal" defaultValue={v("collected")} error={e.collected} placeholder="0" />
+        <TextField
+          label="Collected before Güfi OS invoices (incl. ITBMS)"
+          name="collected"
+          inputMode="decimal"
+          defaultValue={v("collected")}
+          error={e.collected}
+          placeholder="0"
+          hint="Payments recorded on this project's invoices are added on top automatically."
+        />
         <TextField label="Invoice" name="invoice_ref" defaultValue={v("invoice_ref")} error={e.invoice_ref} placeholder="FE 0000000010" />
         <TextField label="Payment due" name="payment_due_date" type="date" defaultValue={v("payment_due_date")} error={e.payment_due_date} />
       </div>

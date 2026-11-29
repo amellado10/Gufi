@@ -45,8 +45,11 @@ describe("tax and balance math", () => {
   it("computes ITBMS half-up in cents", async () => {
     expect(Number((await one<{ tax_cents: number }>(`select tax_cents from project_finances where project_id = $1`, [project])).tax_cents)).toBe(12950);
   });
-  it("rejects an outstanding balance that doesn't add up", async () => {
-    await expect(db.query(`update project_finances set outstanding_cents = 100 where project_id = $1`, [project])).rejects.toThrow(/check constraint/);
+  it("outstanding always adds up (it's derived from contract, tax and collected since migration 0014)", async () => {
+    const before = (await db.query<{ outstanding_cents: number }>(`select outstanding_cents from project_finances where project_id = $1`, [project])).rows[0];
+    await db.query(`update project_finances set outstanding_cents = 100 where project_id = $1 and tax_rate_bps is not null and collected_cents is not null`, [project]);
+    const after = (await db.query<{ outstanding_cents: number }>(`select outstanding_cents from project_finances where project_id = $1`, [project])).rows[0];
+    expect(after.outstanding_cents).toBe(before.outstanding_cents);
   });
   it("caps whoever brought the client at 15% and the whole split at 100%", async () => {
     await expect(

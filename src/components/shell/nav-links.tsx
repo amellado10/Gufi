@@ -9,6 +9,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   ListTodo,
+  ReceiptText,
   Megaphone,
   Settings,
   ShoppingBag,
@@ -30,6 +31,7 @@ const NAV: Item[] = [
   { href: "/tasks", label: "Tasks", icon: ListTodo },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/finance", label: "Finance", icon: Wallet, roles: ["admin", "finance"] },
+  { href: "/invoices", label: "Invoices", icon: ReceiptText, roles: ["admin", "finance"] },
   { href: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },
 ];
 

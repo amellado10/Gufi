@@ -20,6 +20,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import type { KeyboardCoordinateGetter } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { CalendarClock, GripVertical, ListChecks, MessageSquare, OctagonExclamationPoint, Plus, TriangleExclamationPoint } from "lucide-react";
 import { createTaskAction, moveTaskAction } from "./actions";
@@ -181,7 +182,7 @@ function Column({ status, tasks, people, today, projectId }: { status: TaskStatu
         <Icon aria-hidden className="size-3.5 text-muted-foreground" />
         {TASK_STATUS[status].label} <span className="font-normal text-muted-foreground">{tasks.length}</span>
       </h2>
-      <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+      <SortableContext id={`sortable:${status}`} items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
         <ul ref={setNodeRef} className="flex min-h-16 flex-col gap-2">
           {tasks.map((t) => (
             <SortableCard key={t.id} task={t} people={people} today={today} />
@@ -192,6 +193,27 @@ function Column({ status, tasks, people, today, projectId }: { status: TaskStatu
     </section>
   );
 }
+
+// Keyboard dragging: ← / → jump to the neighbouring column (the library's default only moves within
+// a list); ↑ / ↓ keep the default reordering.
+const boardKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
+    const overId = String(args.context.over?.id ?? args.context.active?.id ?? "");
+    const container = args.context.droppableContainers.get(overId as never);
+    const currentStatus = overId.startsWith("column:")
+      ? (overId.slice(7) as TaskStatus)
+      : ((container?.data.current as { sortable?: { containerId?: string } } | undefined)?.sortable?.containerId?.replace("sortable:", "") as TaskStatus | undefined);
+    const index = currentStatus ? TASK_STATUSES.indexOf(currentStatus) : -1;
+    const next = TASK_STATUSES[index + (event.code === "ArrowRight" ? 1 : -1)];
+    const target = next ? args.context.droppableRects.get(`column:${next}` as never) : undefined;
+    if (target) {
+      event.preventDefault();
+      return { x: target.left + target.width / 2 - (args.context.collisionRect?.width ?? 0) / 2, y: target.top + 8 };
+    }
+    return undefined;
+  }
+  return sortableKeyboardCoordinates(event, args);
+};
 
 export function TaskBoard({ projectId, tasks, people, today }: { projectId: string; tasks: TaskCard[]; people: People; today: string }) {
   const [items, setItems] = useState(tasks);
@@ -204,7 +226,7 @@ export function TaskBoard({ projectId, tasks, people, today }: { projectId: stri
   const [startStatus, setStartStatus] = useState<TaskStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: boardKeyboardCoordinates }));
 
   const byStatus = useMemo(() => {
     const map = Object.fromEntries(TASK_STATUSES.map((s) => [s, [] as TaskCard[]])) as Record<TaskStatus, TaskCard[]>;
@@ -293,7 +315,7 @@ export function TaskBoard({ projectId, tasks, people, today }: { projectId: stri
             onDragEnd: ({ active, over }) => (over ? `${title(active.id)} dropped in ${TASK_STATUS[statusOf(String(over.id)) ?? "todo"].label}.` : `${title(active.id)} dropped.`),
             onDragCancel: ({ active }) => `Moving ${title(active.id)} was cancelled.`,
           },
-          screenReaderInstructions: { draggable: "To move a task, press Space, use the arrow keys, then press Space again. Escape cancels." },
+          screenReaderInstructions: { draggable: "To move a task, press Space, use Left and Right to change column and Up and Down to reorder, then press Space again. Escape cancels." },
         }}
       >
         <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:px-0">

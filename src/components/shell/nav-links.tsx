@@ -28,14 +28,14 @@ const NAV: Item[] = [
   { href: "/proposals", label: "Proposals", icon: FileText, roles: ["admin", "project_manager", "marketing", "finance"] },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/tasks", label: "Tasks", icon: ListTodo },
+  { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/finance", label: "Finance", icon: Wallet, roles: ["admin", "finance"] },
   { href: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },
 ];
 
 // On the roadmap (AGENTS.md §9). Shown as plain text with a "Planned" tag: never as links.
 const PLANNED: Item[] = [
-  { href: "#calendar", label: "Calendar", icon: Calendar },
-  { href: "#marketing", label: "Marketing", icon: Megaphone, roles: ["admin", "marketing"] },
+    { href: "#marketing", label: "Marketing", icon: Megaphone, roles: ["admin", "marketing"] },
   { href: "#shopify", label: "Shopify intelligence", icon: ShoppingBag, roles: ["admin", "project_manager", "team"] },
 ];
 

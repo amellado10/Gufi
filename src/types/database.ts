@@ -745,9 +745,90 @@ export type Database = {
         Update: Partial<Omit<Database["public"]["Tables"]["project_expenses"]["Insert"], "organization_id" | "project_id">>;
         Relationships: [];
       };
+      events: {
+        Row: {
+          id: string;
+          organization_id: string;
+          title: string;
+          starts_at: string;
+          ends_at: string;
+          all_day: boolean;
+          location: string | null;
+          meeting_url: string | null;
+          notes: string | null;
+          client_id: string | null;
+          project_id: string | null;
+          is_private: boolean;
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          organization_id: string;
+          title: string;
+          starts_at: string;
+          ends_at: string;
+          all_day?: boolean;
+          location?: string | null;
+          meeting_url?: string | null;
+          notes?: string | null;
+          client_id?: string | null;
+          project_id?: string | null;
+          is_private?: boolean;
+          created_by?: string | null;
+        };
+        Update: Partial<Omit<Database["public"]["Tables"]["events"]["Insert"], "organization_id" | "id" | "created_by">>;
+        Relationships: [
+          {
+            foreignKeyName: "events_organization_id_client_id_fkey";
+            columns: ["organization_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "events_organization_id_project_id_fkey";
+            columns: ["organization_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      event_attendees: {
+        Row: { organization_id: string; event_id: string; user_id: string; added_at: string };
+        Insert: { organization_id: string; event_id: string; user_id: string };
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "event_attendees_organization_id_event_id_fkey";
+            columns: ["organization_id", "event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      calendar_connections: {
+        Row: {
+          user_id: string;
+          provider: string;
+          google_email: string | null;
+          status: "connected" | "needs_reconnect";
+          connected_at: string;
+          last_synced_at: string | null;
+          last_error: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
+      save_calendar_connection: { Args: { p_google_email: string; p_token_ciphertext: string }; Returns: undefined };
+      calendar_token: { Args: Record<string, never>; Returns: string | null };
+      set_calendar_status: { Args: { p_status: "connected" | "needs_reconnect"; p_error?: string | null }; Returns: undefined };
+      disconnect_calendar: { Args: Record<string, never>; Returns: undefined };
       get_shared_proposal: { Args: { p_token: string }; Returns: Json };
       mark_shared_proposal_viewed: { Args: { p_token: string }; Returns: undefined };
       respond_to_shared_proposal: {

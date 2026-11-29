@@ -89,3 +89,25 @@
 - Every call is logged in `ai_runs` (feature, model, tokens, estimated cost, outcome; no prompt or
   output text). First real call: ~20 s, ~1.6k input / 1.9k output tokens (≈ $0.04).
 - Server env var: `ANTHROPIC_API_KEY` (server-only; never `NEXT_PUBLIC_`).
+
+## 2026-11-29: Calendar and read-only Google Calendar
+
+- Owner decisions: connect Google Calendar now, **read-only**; meetings added in Güfi OS are
+  visible to the whole team unless marked **private** (then: creator, invitees and admins).
+- `/calendar` shows, read through the person's own session (RLS): meetings, open tasks' due dates,
+  open projects' start/due dates, open deals' follow-ups and expected close (pipeline roles),
+  sent proposals' expiry (pipeline roles), project payment due dates (admins & finance), and the
+  person's own Google events. Month and agenda views, filters by source and "Only mine".
+- Times are stored in UTC and shown/entered in the organization's time zone (America/Panama).
+  All-day meetings run from midnight to the midnight after the last day. No recurring Güfi
+  meetings yet; Google's recurring events are expanded by Google.
+- Google: OAuth app of type **Internal** (gufi.io Workspace accounts only), scopes `openid email
+  calendar.events.readonly` — the app cannot change Google events. Authorization-code flow with
+  PKCE + one-time state cookie. Refresh tokens are encrypted with AES-256-GCM in the app
+  (`GOOGLE_TOKEN_KEY`) and stored in the non-exposed `private.calendar_tokens`; people reach only
+  their own row through security-definer functions. Google events are fetched live on each view
+  (never stored) and shown only to their owner. If Google revokes access the calendar says
+  "Reconnect"; other failures show an error while the rest of the calendar still loads.
+- Server env vars: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` (server-only).
+- Later: write access (create events, invites) only with explicit approval per action; team
+  availability/busy times; recurring meetings.

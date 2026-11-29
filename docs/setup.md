@@ -82,6 +82,23 @@ account's saved credential rather than another GitHub login on the same Mac.
 
 Without the Supabase variables, every page redirects to `/setup`, which explains what's missing.
 
+## 6. Google Calendar (read-only, optional)
+
+Each person can show their own Google Calendar on `/calendar` (only they see it; Güfi OS can't
+change it). One-time setup in https://console.cloud.google.com, signed in with a gufi.io account:
+
+1. Create a project ("Güfi OS") and enable the **Google Calendar API**.
+2. **Google Auth Platform → Branding/Audience**: app name "Güfi OS", audience **Internal** (only
+   gufi.io accounts; no Google verification needed).
+3. **Clients → Create client** → *Web application*. Authorized redirect URIs:
+   `https://os.gufi.io/api/integrations/google/callback` and
+   `http://localhost:3000/api/integrations/google/callback`.
+4. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` and in Vercel (Production),
+   plus `GOOGLE_TOKEN_KEY` (32 random bytes, base64; command in `.env.example`). All three are
+   server-only. Changing `GOOGLE_TOKEN_KEY` later disconnects everyone (they reconnect).
+
+Without these variables the calendar still works; the Google card says "not set up yet".
+
 ## Checks
 
 ```bash

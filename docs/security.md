@@ -54,3 +54,10 @@ Verify those once a development Supabase project is connected.
 - `?next=` redirects are limited to paths inside the app (`src/lib/safe-redirect.ts`).
 - Client websites are normalized to `http(s)` URLs before being rendered as links.
 - Database errors are mapped to friendly messages; raw errors aren't sent to the browser.
+- Google Calendar (read-only): OAuth with PKCE and a one-time state cookie bound to the signed-in
+  user; refresh tokens are AES-256-GCM encrypted with a server-only key (`GOOGLE_TOKEN_KEY`) and
+  kept in the non-exposed `private` schema, reachable only through functions scoped to
+  `auth.uid()`. Google events are never stored and only shown to their owner. Event text from
+  Google is displayed as plain text; links are limited to google.com.
+- Meetings (`events`): team-visible unless private (creator, invitees, admins); only the creator
+  or an admin edits/deletes; invitees must be members (`tests/db/calendar.test.ts`).

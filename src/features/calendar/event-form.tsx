@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { ButtonLink, SubmitButton } from "@/components/ui/button";
 import { FormMessage, SelectField, TextArea, TextField, type FormState } from "@/components/ui/form";
+import { useSubmitWithoutReset } from "@/components/ui/use-submit";
 
 type Option = { value: string; label: string };
 export type EventDefaults = Partial<
@@ -31,6 +32,7 @@ export function EventForm({
   submitLabel: string;
 }) {
   const [state, formAction] = useActionState(action, undefined);
+  const { onSubmit, pending } = useSubmitWithoutReset(formAction);
   const v = (k: Exclude<keyof EventDefaults, "all_day" | "is_private" | "attendees">) => state?.values?.[k] ?? defaults[k] ?? "";
   const e = state?.errors ?? {};
   const [allDay, setAllDay] = useState(state?.values ? state.values.all_day === "on" : Boolean(defaults.all_day));
@@ -38,7 +40,7 @@ export function EventForm({
   const isPrivate = state?.values ? state.values.is_private === "on" : Boolean(defaults.is_private);
 
   return (
-    <form action={formAction} className="space-y-5" noValidate>
+    <form onSubmit={onSubmit} className="space-y-5" noValidate>
       <FormMessage state={state} />
       <TextField label="Title" name="title" required defaultValue={v("title")} error={e.title} autoFocus placeholder="Kickoff with Sunglass Bros" />
 
@@ -120,7 +122,7 @@ export function EventForm({
         ))}
 
       <div className="flex flex-wrap gap-2">
-        <SubmitButton pendingLabel="Saving…">{submitLabel}</SubmitButton>
+        <SubmitButton pending={pending} pendingLabel="Saving…">{submitLabel}</SubmitButton>
         <ButtonLink href={cancelHref} variant="ghost">
           Cancel
         </ButtonLink>

@@ -45,6 +45,7 @@ export function SubmitButton({
   size = "md",
   className = "",
   disabled = false,
+  pending: pendingOverride,
 }: {
   children: React.ReactNode;
   pendingLabel?: string;
@@ -52,8 +53,10 @@ export function SubmitButton({
   size?: Size;
   className?: string;
   disabled?: boolean;
+  pending?: boolean; // for forms submitted with useSubmitWithoutReset
 }) {
-  const { pending } = useFormStatus();
+  const status = useFormStatus();
+  const pending = pendingOverride ?? status.pending;
   return (
     <button type="submit" disabled={pending || disabled} aria-disabled={pending || disabled} className={buttonClass(variant, size, className)}>
       {pending && <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}

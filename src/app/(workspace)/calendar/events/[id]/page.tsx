@@ -75,7 +75,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ca
           Couldn&apos;t cancel the Google invite, so the meeting wasn&apos;t deleted. Reconnect Google Calendar and try again, or untick &quot;Also cancel the Google invite&quot;.
         </p>
       )}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] [&>*]:min-w-0">
         <div className="order-2 space-y-6 lg:order-1">
           <InviteCard event={event} ctx={ctx} canEdit={canEdit} isSender={isSender} senderName={senderName} teammates={teammates} timeZone={tz} />
           {canEdit ? (

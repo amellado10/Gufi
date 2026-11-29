@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { SubmitButton } from "@/components/ui/button";
 import { FormMessage, TextArea, TextField, type FormState } from "@/components/ui/form";
+import { useSubmitWithoutReset } from "@/components/ui/use-submit";
 import { parseEmails } from "./schema";
 
 type Contact = { id: string; full_name: string; email: string; title: string | null };
@@ -28,6 +29,7 @@ export function InviteForm({
   const [chosen, setChosen] = useState<string[]>(selected);
   const [extra, setExtra] = useState(state?.values?.extra_emails ?? extraDefault);
   const e = state?.errors ?? {};
+  const { onSubmit, pending } = useSubmitWithoutReset(formAction);
 
   // Exactly who Google will email, so the button can say it.
   const recipients = useMemo(() => {
@@ -40,7 +42,7 @@ export function InviteForm({
   }, [chosen, extra, contacts, teammates, senderEmail]);
 
   return (
-    <form action={formAction} className="space-y-4" noValidate>
+    <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <FormMessage state={state} />
       <fieldset>
         <legend className="mb-2 text-[13px] font-semibold">Client contacts</legend>
@@ -91,7 +93,7 @@ export function InviteForm({
         </>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingLabel={mode === "send" ? "Sending…" : "Updating…"} disabled={mode === "send" && recipients === 0}>
+        <SubmitButton pending={pending} pendingLabel={mode === "send" ? "Sending…" : "Updating…"} disabled={mode === "send" && recipients === 0}>
           {mode === "send" ? `Send invite to ${recipients} ${recipients === 1 ? "person" : "people"}` : `Update guests (${recipients})`}
         </SubmitButton>
         <span className="text-xs text-muted-foreground">

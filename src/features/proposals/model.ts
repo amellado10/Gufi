@@ -7,7 +7,7 @@ import { parseMoneyToCents } from "@/features/pipeline/model";
 export type Lang = "es" | "en";
 export type ProposalStatus = Enums<"proposal_status">;
 
-export const SECTION_KEYS = ["summary", "objectives", "solution", "scope", "exclusions", "timeline", "terms"] as const;
+export const SECTION_KEYS = ["summary", "objectives", "solution", "shopify", "scope", "exclusions", "timeline", "terms"] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
 export const SECTION_TITLES: Record<Lang, Record<SectionKey, string>> = {
@@ -15,6 +15,7 @@ export const SECTION_TITLES: Record<Lang, Record<SectionKey, string>> = {
     summary: "Resumen ejecutivo",
     objectives: "Objetivos",
     solution: "Solución recomendada",
+    shopify: "Lo último de Shopify para su tienda",
     scope: "Alcance y entregables",
     exclusions: "No incluido",
     timeline: "Cronograma",
@@ -24,6 +25,7 @@ export const SECTION_TITLES: Record<Lang, Record<SectionKey, string>> = {
     summary: "Executive summary",
     objectives: "Objectives",
     solution: "Recommended solution",
+    shopify: "What's new in Shopify for your store",
     scope: "Scope and deliverables",
     exclusions: "Not included",
     timeline: "Timeline",
@@ -36,6 +38,7 @@ export const SECTION_HINTS: Record<SectionKey, string> = {
   summary: "Two or three sentences: what the client gets and why it matters to their business.",
   objectives: "The client's goals in their words. One per line; start lines with \"- \" for bullets.",
   solution: "What Güfi recommends and why (platform, approach, integrations).",
+  shopify: "Recent Shopify capabilities Güfi can bring to this client. Tick updates under \"Shopify's latest\" in Draft with Claude to write it; leave empty to skip.",
   scope: "Deliverables, page counts, features, rounds of revisions. Use \"- \" bullets.",
   exclusions: "What's not part of this proposal (content writing, photography, paid apps…).",
   timeline: "Phases and approximate dates or durations.",

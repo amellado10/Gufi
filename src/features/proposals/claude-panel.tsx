@@ -3,12 +3,13 @@
 // "Draft with Claude": sends pasted notes to the server, which asks Claude for a draft.
 // Nothing is saved: suggestions land in the editor as unsaved changes for the person to review.
 import { useState } from "react";
-import { CircleQuestionMark, Sparkles } from "lucide-react";
+import { CircleQuestionMark, ExternalLink, ShoppingBag, Sparkles } from "lucide-react";
+import type { ProposalShopifyOption } from "@/features/shopify/queries";
 import type { SectionKey } from "./model";
 
 export type DraftResult = {
   sections: Record<SectionKey, string>;
-  items: { name: string; description: string; quantity: string; unit_price: string; price_source: "notes" | "deal_value" | "none" }[];
+  items: { name: string; description: string; quantity: string; unit_price: string; price_source: "notes" | "deal_value" | "none"; optional: boolean }[];
   open_questions: string[];
 };
 
@@ -16,7 +17,9 @@ export function ClaudePanel({
   proposalId,
   enabled,
   onDraft,
+  shopifyOptions = [],
 }: {
+  shopifyOptions?: ProposalShopifyOption[];
   proposalId: string;
   enabled: boolean;
   onDraft: (draft: DraftResult, opts: { replaceSections: boolean; addItems: boolean }) => void;
@@ -30,6 +33,8 @@ export function ClaudePanel({
   const [error, setError] = useState<string | null>(null);
   const [questions, setQuestions] = useState<string[]>([]);
   const [done, setDone] = useState<string | null>(null);
+  // Preselect the client's strongest Shopify matches.
+  const [picked, setPicked] = useState<string[]>(() => shopifyOptions.filter((o) => o.matched === "high" || o.matched === "medium").slice(0, 4).map((o) => o.id));
 
   const run = async () => {
     setBusy(true);
@@ -39,7 +44,7 @@ export function ClaudePanel({
       const res = await fetch(`/api/proposals/${proposalId}/draft`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes, instructions }),
+        body: JSON.stringify({ notes, instructions, shopify_update_ids: picked }),
       });
       const json = await res.json().catch(() => ({ error: "Unexpected response." }));
       if (!res.ok) {
@@ -104,6 +109,43 @@ export function ClaudePanel({
               className="h-9 w-full rounded-md border border-input bg-card px-3 text-sm focus-visible:border-brand"
             />
           </label>
+          {shopifyOptions.length > 0 && (
+            <fieldset className="rounded-md border border-border-strong bg-card p-3">
+              <legend className="flex items-center gap-1.5 px-1 text-xs font-semibold">
+                <ShoppingBag aria-hidden className="size-3.5 text-brand" /> Shopify&apos;s latest for this client
+              </legend>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Tick what to offer. Claude writes the &quot;Lo último de Shopify&quot; section from Shopify&apos;s official changelog (and can suggest optional add-ons), noting when availability needs confirming. At most 8.
+              </p>
+              <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                {shopifyOptions.map((o) => (
+                  <li key={o.id}>
+                    <label className="flex items-start gap-2 text-[13px]">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={picked.includes(o.id)}
+                        disabled={!picked.includes(o.id) && picked.length >= 8}
+                        onChange={() => setPicked((x) => (x.includes(o.id) ? x.filter((y) => y !== o.id) : [...x, o.id]))}
+                      />
+                      <span className="min-w-0">
+                        <span className="font-medium">{o.title}</span>
+                        {o.matched && <span className="ml-1.5 rounded-full bg-pink-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-primary">matches their store</span>}
+                        {o.release_status === "rolling_out" && <span className="ml-1.5 text-[11px] text-muted-foreground">rolling out</span>}
+                        <span className="block text-xs text-muted-foreground">
+                          {o.published_at.slice(0, 10)} · {o.summary.slice(0, 140)}
+                          {o.summary.length > 140 ? "…" : ""}{" "}
+                          <a href={`/shopify/updates/${o.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-link hover:underline">
+                            details <ExternalLink aria-hidden className="size-3" />
+                          </a>
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          )}
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
             <label className="inline-flex items-center gap-2">
               <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
@@ -118,7 +160,7 @@ export function ClaudePanel({
             <button
               type="button"
               onClick={run}
-              disabled={busy || (!notes.trim() && !instructions.trim())}
+              disabled={busy || (!notes.trim() && !instructions.trim() && !picked.length)}
               className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
             >
               <Sparkles aria-hidden className={`size-4 ${busy ? "animate-pulse motion-reduce:animate-none" : ""}`} />

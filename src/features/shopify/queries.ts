@@ -88,3 +88,57 @@ export async function actionRequired() {
   const { data } = await supabase.from("shopify_updates").select("id, title, published_at, kind, analysis").eq("urgency", "critical").gte("published_at", since).order("published_at", { ascending: false }).limit(20);
   return (data ?? []).map((u) => ({ ...u, analysis: u.analysis as unknown as Analysis | null }));
 }
+
+export type ProposalShopifyOption = {
+  id: string;
+  title: string;
+  url: string;
+  published_at: string;
+  summary: string;
+  release_status: string;
+  matched: "high" | "medium" | "low" | null; // this client's store matched it
+};
+
+// Shopify updates worth offering in a proposal for this client: the client's own matches first,
+// then recent released merchant-facing features that fit the store's plan (if known).
+export async function shopifyForProposal(organizationId: string, clientId: string): Promise<ProposalShopifyOption[]> {
+  const supabase = await createClient();
+  const since = new Date(Date.now() - 120 * 86_400_000).toISOString();
+  const [{ data: stores }, { data: recent }, matches] = await Promise.all([
+    supabase.from("client_stores").select("id, plan").eq("organization_id", organizationId).eq("client_id", clientId),
+    supabase
+      .from("shopify_updates")
+      .select("id, title, url, published_at, kind, urgency, analysis")
+      .not("analysis", "is", null)
+      .in("kind", ["feature", "change"])
+      .gte("published_at", since)
+      .order("published_at", { ascending: false })
+      .limit(120),
+    listMatches(organizationId, { clientId }).catch(() => [] as MatchRow[]),
+  ]);
+  const plans = new Set((stores ?? []).map((s) => s.plan).filter((p) => p !== "unknown" && p !== "other"));
+  const fitsPlan = (eligible: string[]) => !plans.size || !eligible.length || eligible.some((p) => p === "all" || p === "not_stated" || plans.has(p) || (p === "plus" && plans.has("plus_trial")));
+  const matchedBy = new Map(matches.filter((m) => m.status !== "dismissed").map((m) => [m.update_id, m.relevance]));
+
+  const rows = (recent ?? []).map((u) => ({ ...u, analysis: u.analysis as unknown as Analysis }));
+  const toOption = (u: (typeof rows)[number]): ProposalShopifyOption => ({
+    id: u.id,
+    title: u.title,
+    url: u.url,
+    published_at: u.published_at,
+    summary: u.analysis.summary,
+    release_status: u.analysis.release_status,
+    matched: matchedBy.get(u.id) ?? null,
+  });
+  const matched = rows.filter((u) => matchedBy.has(u.id));
+  const general = rows.filter(
+    (u) =>
+      !matchedBy.has(u.id) &&
+      u.analysis.audience !== "developers" &&
+      ["generally_available", "rolling_out"].includes(u.analysis.release_status) &&
+      u.urgency !== "low" &&
+      fitsPlan(u.analysis.eligible_plans),
+  );
+  const rank = { high: 3, medium: 2, low: 1 } as const;
+  return [...matched.sort((a, b) => rank[matchedBy.get(b.id)!] - rank[matchedBy.get(a.id)!]), ...general].slice(0, 15).map(toOption);
+}

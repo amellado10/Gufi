@@ -17,6 +17,7 @@ export const maxDuration = 300;
 const Body = z.object({
   notes: z.string().max(60_000),
   instructions: z.string().max(2_000).default(""),
+  shopify_update_ids: z.array(z.uuid()).max(8).default([]),
 });
 
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/proposals/[id]/draft">) {
@@ -29,13 +30,14 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/proposa
   if (!z.uuid().safeParse(id).success) return NextResponse.json({ error: "Unknown proposal." }, { status: 404 });
   const body = Body.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "The notes are too long (60,000 characters max)." }, { status: 400 });
-  if (!body.data.notes.trim() && !body.data.instructions.trim()) return NextResponse.json({ error: "Paste some notes or write what you need first." }, { status: 400 });
+  if (!body.data.notes.trim() && !body.data.instructions.trim() && !body.data.shopify_update_ids.length)
+    return NextResponse.json({ error: "Paste some notes, write what you need, or tick Shopify updates first." }, { status: 400 });
 
   // Everything below is read through the person's own session, so RLS limits what Claude sees.
   const supabase = await createClient();
   const { data: proposal } = await supabase
     .from("proposals")
-    .select("id, title, language, client:clients(name, industry, domain, notes), opportunity:opportunities(title, value_cents, notes, source_detail)")
+    .select("id, title, language, client_id, client:clients(name, industry, domain, notes), opportunity:opportunities(title, value_cents, notes, source_detail)")
     .eq("organization_id", ws.organization.id)
     .eq("id", id)
     .maybeSingle();
@@ -52,6 +54,43 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/proposa
   const client = proposal.client as unknown as { name: string; industry: string | null; domain: string | null; notes: string | null };
   const deal = proposal.opportunity as unknown as { title: string; value_cents: number | null; notes: string | null; source_detail: string | null } | null;
   const lang = proposal.language;
+
+  // Shopify's latest, chosen by the person: official updates (analysed) + the client's store profile.
+  let shopify: { store: Record<string, unknown> | null; updates: Record<string, unknown>[] } | undefined;
+  if (body.data.shopify_update_ids.length) {
+    const [{ data: updates }, { data: stores }, { data: matches }] = await Promise.all([
+      supabase.from("shopify_updates").select("id, title, url, published_at, analysis").in("id", body.data.shopify_update_ids).not("analysis", "is", null),
+      supabase.from("client_stores").select("id, domain, plan, markets, business_model, storefront, theme_name, apps, goals").eq("organization_id", ws.organization.id).eq("client_id", proposal.client_id),
+      supabase.from("shopify_matches").select("update_id, store_id, reasons, opportunity").eq("organization_id", ws.organization.id).in("update_id", body.data.shopify_update_ids),
+    ]);
+    const storeIds = new Set((stores ?? []).map((st) => st.id));
+    shopify = {
+      store: stores?.length
+        ? Object.fromEntries(
+            Object.entries(stores[0])
+              .filter(([k]) => k !== "id")
+              .map(([k, v]) => [k, Array.isArray(v) ? (v.length ? v : "unknown") : (v ?? "unknown")]),
+          )
+        : null,
+      updates: (updates ?? []).map((u) => {
+        const a = u.analysis as unknown as Record<string, unknown>;
+        const match = (matches ?? []).find((m) => m.update_id === u.id && storeIds.has(m.store_id));
+        return {
+          title: u.title,
+          official_url: u.url,
+          announced: u.published_at.slice(0, 7),
+          summary: a.summary,
+          why_it_matters: a.why_it_matters,
+          release_status: a.release_status,
+          eligible_plans: a.eligible_plans,
+          regions: a.regions,
+          prerequisites: a.prerequisites,
+          how_gufi_helps: a.agency_angle,
+          ...(match ? { fit_for_this_client: match.reasons, opportunity_for_this_client: match.opportunity } : {}),
+        };
+      }),
+    };
+  }
 
   const started = performance.now();
   let response;
@@ -76,6 +115,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/proposa
             existing: Object.fromEntries(sectionsOf(latest.content).map((s) => [s.key, s.body])),
             notes: body.data.notes,
             instructions: body.data.instructions,
+            shopify,
           }),
         },
       ],
@@ -126,6 +166,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/proposa
       quantity: Number.isFinite(i.quantity) && i.quantity > 0 ? String(Math.round(i.quantity * 100) / 100) : "1",
       unit_price: i.unit_price_usd !== null && Number.isFinite(i.unit_price_usd) && i.unit_price_usd >= 0 ? i.unit_price_usd.toFixed(2) : "",
       price_source: i.price_source,
+      optional: Boolean(i.optional),
     })),
     open_questions: d.open_questions.map((q) => q.trim()).filter(Boolean).slice(0, 15),
   });

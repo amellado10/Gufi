@@ -13,6 +13,7 @@ import { addProposalToPipelineAction, createLinkAction, newRevisionAction, revok
 import { listContacts } from "@/features/clients/queries";
 import { whatsappLink } from "@/lib/phone";
 import { ProposalEditor } from "@/features/proposals/editor";
+import { shopifyForProposal } from "@/features/shopify/queries";
 import { proposalNumber, SECTION_KEYS, shareMessage, STATUS_META } from "@/features/proposals/model";
 import { getProposal, sectionsOf } from "@/features/proposals/queries";
 import { CopyLink } from "@/features/proposals/small";
@@ -78,6 +79,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
 
       {isDraft && canWrite ? (
         <ProposalEditor
+          shopifyOptions={await shopifyForProposal(ws.organization.id, proposal.client_id)}
           proposalId={id}
           versionId={latest.id}
           today={todayIn(tz)}

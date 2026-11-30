@@ -190,3 +190,14 @@
   store profiles for whoever can see the client; matches, estimates and drafts for admins and PMs.
 - First use of the Supabase service key in the app: only the background job, server-only
   (`src/lib/supabase/service.ts`), protected by `CRON_SECRET`.
+
+## 2026-11-29: Shopify's latest in proposals
+
+- New proposal section "Lo último de Shopify para su tienda" / "What's new in Shopify for your
+  store" (after "Solución recomendada"; left out of the document when empty).
+- "Draft with Claude" has a "Shopify's latest for this client" picker: the client's matched updates
+  first (preselected when high/medium), then recent released merchant features that fit the store's
+  plan. Claude writes the section in the proposal's language from Shopify's official changelog
+  (as analysed by Güfi) and the client's store profile: plain-language benefit, what Güfi would do,
+  announcement month, availability caveats when eligibility isn't confirmed, no prices. It may
+  suggest optional add-on line items (priced only from the notes).

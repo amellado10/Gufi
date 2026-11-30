@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { parseMoneyToCents } from "@/features/pipeline/model";
 import { saveDraftAction, sendProposalAction } from "./actions";
 import { ClaudePanel, type DraftResult } from "./claude-panel";
+import type { ProposalShopifyOption } from "@/features/shopify/queries";
 import { lineTotalCents, parsePercent, parseQuantity, readyToSend, scheduleAmounts, SECTION_HINTS, SECTION_KEYS, SECTION_TITLES, taxCents, type Lang, type SectionKey } from "./model";
 
 type Item = { key: string; name: string; description: string; quantity: string; unit_price: string; optional: boolean };
@@ -33,7 +34,9 @@ export function ProposalEditor({
   today,
   currency,
   aiEnabled,
+  shopifyOptions = [],
 }: {
+  shopifyOptions?: ProposalShopifyOption[];
   proposalId: string;
   versionId: string;
   initial: EditorInitial;
@@ -139,7 +142,7 @@ export function ProposalEditor({
     if (opts.addItems && draft.items.length) {
       setItems((cur) => [
         ...cur.filter((i) => i.name.trim() || i.unit_price.trim()),
-        ...draft.items.map((i) => ({ key: k(), name: i.name, description: i.description, quantity: i.quantity, unit_price: i.unit_price, optional: false })),
+        ...draft.items.map((i) => ({ key: k(), name: i.name, description: i.description, quantity: i.quantity, unit_price: i.unit_price, optional: i.optional })),
       ]);
     }
     setDirty(true);
@@ -156,7 +159,7 @@ export function ProposalEditor({
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="space-y-6">
-        <ClaudePanel proposalId={proposalId} enabled={aiEnabled} onDraft={applyDraft} />
+        <ClaudePanel proposalId={proposalId} enabled={aiEnabled} onDraft={applyDraft} shopifyOptions={shopifyOptions} />
 
         {/* Settings */}
         <section className="rounded-lg border border-border bg-card p-5 shadow-card">

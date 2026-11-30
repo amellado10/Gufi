@@ -6,6 +6,7 @@
 | Anthropic Claude | Proposal drafting; Shopify analysis, matching, briefings | Outbound API | `ANTHROPIC_API_KEY` | Live |
 | Google Calendar | Read events; send meeting invites the person explicitly sends | Per person (OAuth, encrypted refresh token) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` | Live |
 | Shopify changelogs | Daily read of public RSS feeds | Inbound, read-only, public | none | Live |
+| Web research (Claude server tools) | Store blueprints: search + fetch official Shopify pages and local providers | Through Anthropic | `ANTHROPIC_API_KEY` | Live |
 | Shopify stores (Admin API) | Read plan, markets, B2B, themes per client store | — | — | Not built (see below) |
 
 ## Shopify intelligence

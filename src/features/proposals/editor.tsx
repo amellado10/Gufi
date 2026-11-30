@@ -35,8 +35,10 @@ export function ProposalEditor({
   currency,
   aiEnabled,
   shopifyOptions = [],
+  blueprints = [],
 }: {
   shopifyOptions?: ProposalShopifyOption[];
+  blueprints?: { id: string; created_at: string; summary: string }[];
   proposalId: string;
   versionId: string;
   initial: EditorInitial;
@@ -159,7 +161,7 @@ export function ProposalEditor({
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="space-y-6">
-        <ClaudePanel proposalId={proposalId} enabled={aiEnabled} onDraft={applyDraft} shopifyOptions={shopifyOptions} />
+        <ClaudePanel proposalId={proposalId} enabled={aiEnabled} onDraft={applyDraft} shopifyOptions={shopifyOptions} blueprints={blueprints} />
 
         {/* Settings */}
         <section className="rounded-lg border border-border bg-card p-5 shadow-card">

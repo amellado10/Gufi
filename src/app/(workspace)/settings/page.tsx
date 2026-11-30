@@ -4,6 +4,7 @@ import { initials } from "@/lib/format";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES } from "@/lib/roles";
 import { OrganizationForm } from "@/features/settings/organization-form";
 import { InvoiceDetailsForm } from "@/features/invoices/forms";
+import { PlaybookForm } from "@/features/shopify/blueprint-forms";
 import { createClient } from "@/lib/supabase/server";
 import { getRoster, memberLabel } from "@/features/workspace/roster";
 import { Card } from "@/components/ui/card";
@@ -15,6 +16,7 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const ws = await requirePermission("settings:manage");
   const roster = await getRoster(ws.organization.id);
+  const { data: playbook } = await (await createClient()).from("shopify_playbooks").select("content").eq("organization_id", ws.organization.id).maybeSingle();
   const { data: billing } = await (await createClient())
     .from("organizations")
     .select("legal_name, tax_id, address, payment_instructions")
@@ -28,6 +30,10 @@ export default async function SettingsPage() {
       <div className="space-y-6">
         <Card title="Workspace">
           <OrganizationForm defaults={ws.organization} timezones={timezones} />
+        </Card>
+
+        <Card title="Shopify playbook" description="Güfi's standards for every Shopify store: preferred apps, partners, themes, tracking, things to avoid. Store blueprints follow it.">
+          <PlaybookForm content={playbook?.content ?? ""} canEdit />
         </Card>
 
         <Card title="Invoice details" description="Printed on every invoice: who's billing, the tax ID and how clients can pay.">

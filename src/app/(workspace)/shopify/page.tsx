@@ -6,8 +6,12 @@ import { formatDay, formatMoment, todayIn } from "@/lib/format";
 import { CopyText, RefreshNow, StoreForm } from "@/features/shopify/forms";
 import { isStale, KIND_LABEL, MATCH_STATUS, PLANS, URGENCY, type MatchStatus } from "@/features/shopify/model";
 import { actionRequired, getFreshness, listBriefings, listMatches, listStores, listUpdates } from "@/features/shopify/queries";
+import { Compass } from "lucide-react";
 import { AiLabel, UpdateItem, UrgencyBadge } from "@/features/shopify/views";
 import { setMatchStatusAction } from "@/features/shopify/actions";
+import { isStuck } from "@/features/shopify/blueprint-model";
+import { listBlueprints } from "@/features/shopify/queries";
+import { ButtonLink } from "@/components/ui/button";
 import { clientOptions } from "@/features/clients/queries";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -23,8 +27,10 @@ export default async function ShopifyPage({ searchParams }: PageProps<"/shopify"
   const ws = await requireWorkspace();
   const params = await searchParams;
   const manager = ws.role === "admin" || ws.role === "project_manager";
+  const sales = manager || ws.role === "marketing";
   const tabs = [
     { key: "updates", label: "Updates" },
+    ...(sales ? [{ key: "blueprints", label: "Store blueprints" }] : []),
     ...(manager ? [{ key: "opportunities", label: "Opportunities" }] : []),
     { key: "stores", label: "Stores" },
     { key: "briefings", label: "Briefings" },
@@ -102,6 +108,7 @@ export default async function ShopifyPage({ searchParams }: PageProps<"/shopify"
       </nav>
 
       {tab === "updates" && <UpdatesTab filter={filter} q={q} today={today} matchCount={matchCount} manager={manager} />}
+      {tab === "blueprints" && sales && <BlueprintsTab organizationId={ws.organization.id} tz={tz} />}
       {tab === "opportunities" && manager && <OpportunitiesTab matches={matches} today={today} />}
       {tab === "stores" && <StoresTab organizationId={ws.organization.id} manager={manager} />}
       {tab === "briefings" && <BriefingsTab organizationId={ws.organization.id} />}
@@ -325,6 +332,53 @@ async function BriefingsTab({ organizationId }: { organizationId: string }) {
           </div>
         </Card>
       ))}
+    </div>
+  );
+}
+
+async function BlueprintsTab({ organizationId, tz }: { organizationId: string; tz: string }) {
+  const blueprints = await listBlueprints(organizationId);
+  const state = (b: (typeof blueprints)[number]) =>
+    isStuck(b.status, b.created_at) || b.status === "failed"
+      ? { label: "Failed", tone: "critical" as const }
+      : b.status === "ready"
+        ? { label: "Ready", tone: "good" as const }
+        : { label: "Researching…", tone: "info" as const };
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          The Shopify brain: from a client&apos;s specs, Güfi AI researches Shopify&apos;s official sites and local providers and writes a cited setup plan (plan, theme, payments, markets, apps, roadmap, launch checklist), following the Güfi playbook in Settings.
+        </p>
+        <ButtonLink href="/shopify/blueprints/new">
+          <Compass aria-hidden className="size-4" /> New blueprint
+        </ButtonLink>
+      </div>
+      <Card padded={false}>
+        {blueprints.length === 0 ? (
+          <EmptyState icon={Compass} title="No blueprints yet">
+            Start one for a prospect or client: it takes about 3 minutes.
+          </EmptyState>
+        ) : (
+          <ul className="divide-y divide-border">
+            {blueprints.map((b) => {
+              const st = state(b);
+              return (
+                <li key={b.id}>
+                  <Link href={`/shopify/blueprints/${b.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm hover:bg-muted">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{b.client?.name}</span>
+                      {b.content?.summary && <span className="line-clamp-1 block text-xs text-muted-foreground">{b.content.summary}</span>}
+                    </span>
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                    <span className="tabular text-xs text-muted-foreground">{formatMoment(b.created_at, tz)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }

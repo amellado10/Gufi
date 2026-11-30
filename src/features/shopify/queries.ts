@@ -142,3 +142,31 @@ export async function shopifyForProposal(organizationId: string, clientId: strin
   const rank = { high: 3, medium: 2, low: 1 } as const;
   return [...matched.sort((a, b) => rank[matchedBy.get(b.id)!] - rank[matchedBy.get(a.id)!]), ...general].slice(0, 15).map(toOption);
 }
+
+export type BlueprintRow = Pick<Tables<"store_blueprints">, "id" | "client_id" | "status" | "created_at" | "finished_at" | "created_by" | "cost_microusd" | "searches" | "error"> & {
+  client: { id: string; name: string } | null;
+  content: import("./blueprint-model").Blueprint | null;
+};
+
+export async function listBlueprints(organizationId: string, clientId?: string): Promise<BlueprintRow[]> {
+  const supabase = await createClient();
+  let q = supabase.from("store_blueprints").select("id, client_id, status, created_at, finished_at, created_by, cost_microusd, searches, error, content, client:clients(id, name)").eq("organization_id", organizationId);
+  if (clientId) q = q.eq("client_id", clientId);
+  const { data } = await q.order("created_at", { ascending: false }).limit(100);
+  return (data ?? []) as unknown as BlueprintRow[];
+}
+
+export async function getBlueprint(organizationId: string, id: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("store_blueprints").select("*, client:clients(id, name)").eq("organization_id", organizationId).eq("id", id).maybeSingle();
+  if (!data) return null;
+  const { data: tasks } = await supabase.from("store_blueprint_tasks").select("checklist_index, task_id").eq("blueprint_id", id);
+  return {
+    ...data,
+    client: data.client as unknown as { id: string; name: string } | null,
+    content: data.content as unknown as import("./blueprint-model").Blueprint | null,
+    sources: data.sources as unknown as import("./blueprint-model").Source[],
+    brief: data.brief as unknown as import("./blueprint-model").Brief,
+    tasks: new Map((tasks ?? []).map((t) => [t.checklist_index, t.task_id])),
+  };
+}

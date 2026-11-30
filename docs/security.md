@@ -82,3 +82,8 @@ Verify those once a development Supabase project is connected.
   Shopify data and per-workspace matches/briefings; it never reads financial data and sends Claude
   store profiles only (no contacts or money). Shopify tables: updates/job runs read-only for members;
   store profiles follow client visibility; matches admin/PM only (`tests/db/shopify.test.ts`).
+- Store blueprints: requested through RLS (sales roles, visible clients); people can't write
+  research results (insert policy requires an empty row; no update grant). The research stages write
+  that one row with the server-only service client. `/api/cron/blueprints/[id]` requires
+  CRON_SECRET. Web research instructions forbid client names/details in search queries; retrieved
+  pages are treated as untrusted data (`tests/db/blueprints.test.ts`, `tests/unit/blueprints.test.ts`).

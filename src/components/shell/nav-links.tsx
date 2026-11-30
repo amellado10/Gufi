@@ -32,7 +32,7 @@ const NAV: Item[] = [
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/finance", label: "Finance", icon: Wallet, roles: ["admin", "finance"] },
   { href: "/invoices", label: "Invoices", icon: ReceiptText, roles: ["admin", "finance"] },
-  { href: "/shopify", label: "Shopify intelligence", icon: ShoppingBag, roles: ["admin", "project_manager", "team"] },
+  { href: "/shopify", label: "Shopify intelligence", icon: ShoppingBag, roles: ["admin", "project_manager", "team", "marketing"] },
   { href: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },
 ];
 

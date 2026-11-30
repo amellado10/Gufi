@@ -27,7 +27,7 @@ import { listDeals, listStages } from "@/features/pipeline/queries";
 import { formatMoney } from "@/lib/money";
 import { deleteStoreAction } from "@/features/shopify/actions";
 import { StoreForm } from "@/features/shopify/forms";
-import { listMatches, listStores } from "@/features/shopify/queries";
+import { listBlueprints, listMatches, listStores } from "@/features/shopify/queries";
 import { whatsappLink } from "@/lib/phone";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -60,11 +60,13 @@ export default async function ClientPage({
   const stageById = new Map(stages.map((st) => [st.id, st]));
   if (!client) notFound();
   const manager = ws.role === "admin" || ws.role === "project_manager";
-  const [stores, storeMatches] = await Promise.all([
+  const sales = manager || ws.role === "marketing";
+  const [stores, storeMatches, blueprints] = await Promise.all([
     listStores(ws.organization.id, id),
     manager
       ? listMatches(ws.organization.id, { clientId: id })
       : Promise.resolve([]),
+    sales ? listBlueprints(ws.organization.id, id) : Promise.resolve([]),
   ]);
   const openMatches = storeMatches.filter(
     (m) => m.status !== "dismissed" && m.status !== "done",
@@ -365,6 +367,27 @@ export default async function ClientPage({
                 <p className="text-sm text-muted-foreground">
                   No store profile yet.
                 </p>
+              )}
+              {sales && (
+                <div className="mt-4 border-t border-border pt-3 text-sm">
+                  <p className="mb-1 font-semibold">Store blueprints</p>
+                  {blueprints.slice(0, 3).map((b) => (
+                    <Link
+                      key={b.id}
+                      href={`/shopify/blueprints/${b.id}`}
+                      className="block text-link hover:underline"
+                    >
+                      {formatMoment(b.created_at, ws.organization.timezone)} ·{" "}
+                      {b.status === "ready" ? "ready" : b.status === "failed" ? "failed" : "researching"}
+                    </Link>
+                  ))}
+                  <Link
+                    href={`/shopify/blueprints/new?client=${id}`}
+                    className="mt-1 inline-block font-medium text-link hover:underline"
+                  >
+                    + New blueprint (how to set up their store)
+                  </Link>
+                </div>
               )}
             </Card>
           </section>

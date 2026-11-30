@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { aiConfigured, claude, CLAUDE_MODEL, logAiRun } from "@/lib/ai/claude";
 import { DraftSchema, systemPrompt, userPrompt } from "@/features/proposals/ai-draft";
 import { SECTION_KEYS } from "@/features/proposals/model";
+import type { Blueprint } from "@/features/shopify/blueprint-model";
 import { sectionsOf } from "@/features/proposals/queries";
 
 export const maxDuration = 300;
@@ -18,6 +19,7 @@ const Body = z.object({
   notes: z.string().max(60_000),
   instructions: z.string().max(2_000).default(""),
   shopify_update_ids: z.array(z.uuid()).max(8).default([]),
+  blueprint_id: z.union([z.uuid(), z.literal("")]).default(""),
 });
 
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/proposals/[id]/draft">) {
@@ -30,7 +32,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/proposa
   if (!z.uuid().safeParse(id).success) return NextResponse.json({ error: "Unknown proposal." }, { status: 404 });
   const body = Body.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "The notes are too long (60,000 characters max)." }, { status: 400 });
-  if (!body.data.notes.trim() && !body.data.instructions.trim() && !body.data.shopify_update_ids.length)
+  if (!body.data.notes.trim() && !body.data.instructions.trim() && !body.data.shopify_update_ids.length && !body.data.blueprint_id)
     return NextResponse.json({ error: "Paste some notes, write what you need, or tick Shopify updates first." }, { status: 400 });
 
   // Everything below is read through the person's own session, so RLS limits what Claude sees.
@@ -54,6 +56,36 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/proposa
   const client = proposal.client as unknown as { name: string; industry: string | null; domain: string | null; notes: string | null };
   const deal = proposal.opportunity as unknown as { title: string; value_cents: number | null; notes: string | null; source_detail: string | null } | null;
   const lang = proposal.language;
+
+  // A ready store blueprint for this client (read through RLS), without sources/internal metadata.
+  let blueprint: Record<string, unknown> | null = null;
+  if (body.data.blueprint_id) {
+    const { data: bp } = await supabase
+      .from("store_blueprints")
+      .select("content")
+      .eq("organization_id", ws.organization.id)
+      .eq("client_id", proposal.client_id)
+      .eq("id", body.data.blueprint_id)
+      .eq("status", "ready")
+      .maybeSingle();
+    const c = bp?.content as unknown as Blueprint | null;
+    if (!c) return NextResponse.json({ error: "That store blueprint isn't available." }, { status: 404 });
+    const strip = <T extends { sources?: unknown }>(x: T) => {
+      const { sources: _s, ...rest } = x;
+      void _s;
+      return rest;
+    };
+    blueprint = {
+      summary: c.summary,
+      plan: strip(c.plan),
+      storefront: strip(c.storefront),
+      areas: c.areas.map((a) => ({ area: a.area, items: a.items.map(strip) })),
+      apps: c.apps.map((a) => ({ category: a.category, name: a.name, why: a.why })),
+      phases: c.phases,
+      launch_checklist_items: c.launch_checklist.length,
+      open_questions: c.open_questions,
+    };
+  }
 
   // Shopify's latest, chosen by the person: official updates (analysed) + the client's store profile.
   let shopify: { store: Record<string, unknown> | null; updates: Record<string, unknown>[] } | undefined;
@@ -116,6 +148,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/proposa
             notes: body.data.notes,
             instructions: body.data.instructions,
             shopify,
+            blueprint,
           }),
         },
       ],

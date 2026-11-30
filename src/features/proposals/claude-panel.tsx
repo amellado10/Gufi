@@ -18,8 +18,10 @@ export function ClaudePanel({
   enabled,
   onDraft,
   shopifyOptions = [],
+  blueprints = [],
 }: {
   shopifyOptions?: ProposalShopifyOption[];
+  blueprints?: { id: string; created_at: string; summary: string }[];
   proposalId: string;
   enabled: boolean;
   onDraft: (draft: DraftResult, opts: { replaceSections: boolean; addItems: boolean }) => void;
@@ -34,6 +36,7 @@ export function ClaudePanel({
   const [questions, setQuestions] = useState<string[]>([]);
   const [done, setDone] = useState<string | null>(null);
   // Preselect the client's strongest Shopify matches.
+  const [blueprintId, setBlueprintId] = useState(blueprints[0]?.id ?? "");
   const [picked, setPicked] = useState<string[]>(() => shopifyOptions.filter((o) => o.matched === "high" || o.matched === "medium").slice(0, 4).map((o) => o.id));
 
   const run = async () => {
@@ -44,7 +47,7 @@ export function ClaudePanel({
       const res = await fetch(`/api/proposals/${proposalId}/draft`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes, instructions, shopify_update_ids: picked }),
+        body: JSON.stringify({ notes, instructions, shopify_update_ids: picked, blueprint_id: blueprintId }),
       });
       const json = await res.json().catch(() => ({ error: "Unexpected response." }));
       if (!res.ok) {
@@ -109,6 +112,21 @@ export function ClaudePanel({
               className="h-9 w-full rounded-md border border-input bg-card px-3 text-sm focus-visible:border-brand"
             />
           </label>
+          {blueprints.length > 0 && (
+            <label className="block rounded-md border border-border-strong bg-card p-3">
+              <span className="mb-1 block text-xs font-semibold">Use a store blueprint</span>
+              <select value={blueprintId} onChange={(e) => setBlueprintId(e.target.value)} className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm">
+                <option value="">Don&apos;t use a blueprint</option>
+                {blueprints.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.created_at.slice(0, 10)} · {b.summary.slice(0, 90)}
+                    {b.summary.length > 90 ? "…" : ""}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-muted-foreground">Claude builds the solution, scope and line items from Güfi&apos;s researched setup plan for this client (must items in scope, could items as options).</span>
+            </label>
+          )}
           {shopifyOptions.length > 0 && (
             <fieldset className="rounded-md border border-border-strong bg-card p-3">
               <legend className="flex items-center gap-1.5 px-1 text-xs font-semibold">
@@ -160,7 +178,7 @@ export function ClaudePanel({
             <button
               type="button"
               onClick={run}
-              disabled={busy || (!notes.trim() && !instructions.trim() && !picked.length)}
+              disabled={busy || (!notes.trim() && !instructions.trim() && !picked.length && !blueprintId)}
               className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
             >
               <Sparkles aria-hidden className={`size-4 ${busy ? "animate-pulse motion-reduce:animate-none" : ""}`} />

@@ -1186,6 +1186,59 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      shopify_playbooks: {
+        Row: { organization_id: string; content: string; updated_by: string | null; updated_at: string };
+        Insert: { organization_id: string; content?: string; updated_by?: string | null };
+        Update: { content?: string; updated_by?: string | null };
+        Relationships: [];
+      };
+      store_blueprints: {
+        Row: {
+          id: string;
+          organization_id: string;
+          client_id: string;
+          store_id: string | null;
+          brief: Json;
+          status: "researching" | "writing" | "ready" | "failed";
+          research: Json | null;
+          content: Json | null;
+          sources: Json;
+          error: string | null;
+          cost_microusd: number | null;
+          searches: number | null;
+          duration_ms: number | null;
+          created_by: string | null;
+          created_at: string;
+          finished_at: string | null;
+        };
+        Insert: { id?: string; organization_id: string; client_id: string; store_id?: string | null; brief: Json; created_by?: string | null };
+        Update: {
+          status?: "researching" | "writing" | "ready" | "failed";
+          research?: Json | null;
+          content?: Json | null;
+          sources?: Json;
+          error?: string | null;
+          cost_microusd?: number | null;
+          searches?: number | null;
+          duration_ms?: number | null;
+          finished_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "store_blueprints_organization_id_client_id_fkey";
+            columns: ["organization_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      store_blueprint_tasks: {
+        Row: { organization_id: string; blueprint_id: string; checklist_index: number; task_id: string; created_at: string };
+        Insert: { organization_id: string; blueprint_id: string; checklist_index: number; task_id: string };
+        Update: never;
+        Relationships: [];
+      };
       team_calendars: {
         Row: { id: string; organization_id: string; connection_user_id: string; calendar_id: string; label: string; created_by: string | null } & Timestamps;
         Insert: { id?: string; organization_id: string; connection_user_id: string; calendar_id: string; label: string; created_by?: string | null };

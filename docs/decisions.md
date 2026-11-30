@@ -201,3 +201,21 @@
   (as analysed by Güfi) and the client's store profile: plain-language benefit, what Güfi would do,
   announcement month, availability caveats when eligibility isn't confirmed, no prices. It may
   suggest optional add-on line items (priced only from the notes).
+
+## 2026-11-29: Shopify brain (store blueprints)
+
+- Owner decisions: live research on Shopify's official sites plus local Panama/LatAm providers,
+  every recommendation cited; an editable Güfi playbook (Settings) every blueprint follows; uses:
+  internal setup plan, feeding "Draft with Claude" in proposals, and turning the launch checklist
+  into tasks.
+- Two stages, each its own function invocation (Vercel Hobby: 300 s each): (1) research with
+  `web_search_20250305` (max 7) and `web_fetch_20250910` (max 5, pages capped at 6k tokens) →
+  compact cited findings; (2) writing (no tools) in two parallel halves → the blueprint. Stage 1
+  runs after the request returns (`after()`); it then calls `/api/cron/blueprints/[id]` (CRON_SECRET)
+  to start stage 2. Measured on a real brief: ~75 s + ~105 s, ≈$1.40 total.
+- The newer search tools with code-execution filtering were measured at >2.5 min and ≈$2.75 for the
+  research alone (620k input tokens), so the basic versions are used.
+- Only URLs actually retrieved during the research are kept as sources (others are dropped and
+  references renumbered); app prices only with a source. Search queries never include the client's
+  name or private details (instructed; brief, profile and playbook go to Claude only).
+- Access: admins, PMs and marketing (the roles that write proposals), for clients they can see.

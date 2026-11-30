@@ -53,6 +53,8 @@ The "shopify" section ("What's new in Shopify for your store"):
 - Skip updates that don't fit this client. Developer-only changes go in only if they translate into a clear benefit or required work for this client's store.
 - Never mention prices in the text.
 
+A store blueprint (when <store_blueprint> is provided): it's Güfi's researched setup plan for this client's Shopify store. Base the solution, scope, timeline and line items on it: cover every "must" item in the scope, include "should" items unless the notes say otherwise, and offer "could" items as optional line items. Turn its open questions into open_questions. Translate its content into the proposal's language and the client's terms (no internal jargon, no source numbers). Its hours are estimates of Güfi's work: don't show hours as prices.
+
 Line items:
 - Suggest the work packages that match the scope (e.g. design, development, integrations, training, support).
 - unit_price_usd: only a price stated in the notes (price_source "notes") or derived directly from the deal's estimated value (price_source "deal_value", e.g. one line for the whole value). Otherwise null with price_source "none". Never estimate a price yourself.
@@ -71,6 +73,7 @@ export function userPrompt(input: {
   notes: string;
   instructions: string;
   shopify?: { store: Record<string, unknown> | null; updates: Record<string, unknown>[] };
+  blueprint?: Record<string, unknown> | null;
 }) {
   const esc = (s: string) => s.replace(/<\/?material>/gi, "");
   const existing = Object.entries(input.existing).filter(([, v]) => v.trim());
@@ -88,5 +91,5 @@ ${
   input.shopify?.updates.length
     ? `\n<shopify_updates>\nThe client's Shopify store profile (unknown = not known; don't assume):\n<material>\n${esc(JSON.stringify(input.shopify.store ?? "No store profile recorded", null, 1))}\n</material>\n\nRecent official Shopify updates the Güfi team chose to offer (analysed by Güfi from Shopify's changelog):\n<material>\n${esc(JSON.stringify(input.shopify.updates, null, 1)).slice(0, 30000)}\n</material>\n</shopify_updates>\n`
     : ""
-}${input.instructions.trim() ? `\nInstructions from the Güfi team member: ${input.instructions.trim()}` : ""}`;
+}${input.blueprint ? `\n<store_blueprint>\n<material>\n${esc(JSON.stringify(input.blueprint, null, 1)).slice(0, 40000)}\n</material>\n</store_blueprint>\n` : ""}${input.instructions.trim() ? `\nInstructions from the Güfi team member: ${input.instructions.trim()}` : ""}`;
 }

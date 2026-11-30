@@ -1,8 +1,13 @@
-// The branded invoice, used for the internal view and the client link (and printed to PDF from
-// either). Renders only public fields.
+// The branded invoice, used for the internal view and the client link, and printed to PDF from
+// either (Letter, see `.invoice-doc` in globals.css). Renders only public fields.
 import { Wordmark } from "@/components/brand/logo";
 import { formatMoney } from "@/lib/money";
 import { formatDocDate, invoiceNumber, LABELS, type PublicInvoice } from "./model";
+
+const EXTRA = {
+  es: { currency: "Moneda", dueAmount: "Saldo a pagar", from: "Emitido por", lineNo: "#", paidStamp: "Pagada", thanks: "Gracias por su confianza.", page: "Factura" },
+  en: { currency: "Currency", dueAmount: "Amount due", from: "From", lineNo: "#", paidStamp: "Paid", thanks: "Thank you for your business.", page: "Invoice" },
+} as const;
 
 function Lines({ text }: { text: string }) {
   return (
@@ -17,158 +22,212 @@ function Lines({ text }: { text: string }) {
   );
 }
 
+function Label({ children }: { children: React.ReactNode }) {
+  return <p className="text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">{children}</p>;
+}
+
 export function InvoiceDocument({ doc }: { doc: PublicInvoice }) {
   const L = LABELS[doc.language];
+  const X = EXTRA[doc.language];
   const locale = doc.language === "es" ? "es-PA" : "en-US";
   const money = (cents: number) => formatMoney({ cents, currency: doc.currency });
   const qty = (h: number) => (h % 100 === 0 ? String(h / 100) : (h / 100).toLocaleString(locale, { maximumFractionDigits: 2 }));
   const balance = Math.max(doc.total_cents - doc.paid_cents, 0);
   const isVoid = doc.status === "void";
+  const isPaid = !isVoid && balance === 0 && doc.total_cents > 0;
   const org = doc.organization;
+  const orgName = org.legal_name || org.name;
+  const clientName = doc.client.legal_name || doc.client.name;
 
   return (
-    <article lang={doc.language} className="proposal-doc relative mx-auto max-w-[820px] overflow-hidden bg-card text-foreground print:max-w-none">
-      {isVoid && (
-        <p aria-hidden className="pointer-events-none absolute inset-x-0 top-48 rotate-[-12deg] text-center text-[96px] font-bold tracking-widest text-status-critical/15 select-none">
-          {L.void.toUpperCase()}
+    <article lang={doc.language} className="invoice-doc relative mx-auto flex max-w-[816px] flex-col overflow-hidden bg-card text-[13px] leading-normal text-foreground print:text-[12px]">
+      {/* Brand band */}
+      <div aria-hidden className="h-2 bg-brand" />
+
+      {(isVoid || isPaid) && (
+        <p
+          aria-hidden
+          className={`pointer-events-none absolute top-40 right-14 rotate-[-8deg] rounded-md border-[3px] px-4 py-1 text-2xl font-bold tracking-[0.2em] uppercase select-none ${
+            isVoid ? "border-status-critical/60 text-status-critical/70" : "border-status-good/60 text-status-good/80"
+          }`}
+        >
+          {isVoid ? L.void : X.paidStamp}
         </p>
       )}
-      <header className="relative px-8 pt-10 pb-8 sm:px-14 sm:pt-14">
-        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full" style={{ background: "radial-gradient(circle, rgb(255 63 118 / 0.16), transparent 70%)" }} />
-        <div className="relative flex flex-wrap items-start justify-between gap-6">
-          <div>
-            <Wordmark className="h-9" />
-            <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
-              <span className="font-semibold text-foreground">{org.legal_name || org.name}</span>
+
+      <div className="flex flex-1 flex-col px-10 pt-10 pb-8 sm:px-14 print:px-[0.6in] print:pt-[0.45in] print:pb-[0.4in]">
+        {/* Header */}
+        <header className="flex flex-wrap items-start justify-between gap-8">
+          <div className="max-w-[60%]">
+            <Wordmark className="h-8" />
+            <div className="mt-5 text-[12px] leading-relaxed text-muted-foreground print:mt-3 print:text-[11px]">
+              <p className="font-semibold text-foreground">{orgName}</p>
               {org.tax_id && (
-                <>
-                  <br />
+                <p>
                   {L.taxId} {org.tax_id}
-                </>
+                </p>
               )}
               {org.address && (
-                <>
-                  <br />
+                <p>
                   <Lines text={org.address} />
-                </>
+                </p>
               )}
-            </p>
+            </div>
           </div>
           <div className="text-right">
-            <h1 className="display text-[34px] leading-none font-bold">{L.invoice}</h1>
-            <p className="tabular mt-2 text-sm font-semibold">
-              {L.number} {invoiceNumber(doc.number)}
-            </p>
-            {isVoid && (
-              <p className="mt-2 inline-block rounded-full border border-status-critical/30 px-2.5 py-0.5 text-xs font-bold text-status-critical">{L.void}</p>
+            <h1 className="text-[30px] leading-none font-bold tracking-[0.18em] text-primary uppercase">{L.invoice}</h1>
+            <p className="tabular mt-3 text-[15px] font-semibold">{invoiceNumber(doc.number)}</p>
+          </div>
+        </header>
+
+        {/* Key facts */}
+        <section className="mt-9 grid grid-cols-2 overflow-hidden rounded-lg border border-border-strong sm:grid-cols-[1.25fr_1.25fr_0.7fr_1.3fr] print:mt-7 print:grid-cols-[1.25fr_1.25fr_0.7fr_1.3fr]">
+          <div className="border-r border-b border-border-strong p-4 sm:border-b-0 print:border-b-0">
+            <Label>{L.issued}</Label>
+            <p className="mt-1 font-semibold whitespace-nowrap">{formatDocDate(doc.issue_date, doc.language)}</p>
+          </div>
+          <div className="border-b border-border-strong p-4 sm:border-r sm:border-b-0 print:border-r print:border-b-0">
+            <Label>{L.due}</Label>
+            <p className="mt-1 font-semibold whitespace-nowrap">{formatDocDate(doc.due_date, doc.language)}</p>
+          </div>
+          <div className="border-r border-border-strong p-4">
+            <Label>{X.currency}</Label>
+            <p className="mt-1 font-semibold">{doc.currency}</p>
+          </div>
+          <div className="bg-pink-50 p-4 print:bg-pink-50">
+            <Label>{X.dueAmount}</Label>
+            <p className="tabular mt-1 text-[17px] font-bold text-primary">{isVoid ? "—" : money(balance)}</p>
+          </div>
+        </section>
+
+        {/* Parties */}
+        <section className="mt-8 grid gap-8 sm:grid-cols-2 print:mt-6 print:grid-cols-2">
+          <div>
+            <Label>{L.billTo}</Label>
+            <p className="mt-1.5 text-[15px] font-semibold">{clientName}</p>
+            {doc.client.legal_name && doc.client.legal_name !== doc.client.name && <p className="text-muted-foreground">{doc.client.name}</p>}
+          </div>
+          <div>
+            <Label>{X.from}</Label>
+            <p className="mt-1.5 text-[15px] font-semibold">{orgName}</p>
+            {org.tax_id && (
+              <p className="text-muted-foreground">
+                {L.taxId} {org.tax_id}
+              </p>
             )}
           </div>
-        </div>
-        <dl className="relative mt-10 grid gap-6 border-t border-border pt-6 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-xs font-semibold text-muted-foreground">{L.billTo}</dt>
-            <dd className="mt-1 font-semibold">{doc.client.legal_name || doc.client.name}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold text-muted-foreground">{L.issued}</dt>
-            <dd className="mt-1">{formatDocDate(doc.issue_date, doc.language)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold text-muted-foreground">{L.due}</dt>
-            <dd className="mt-1">{formatDocDate(doc.due_date, doc.language)}</dd>
-          </div>
-        </dl>
-      </header>
+        </section>
 
-      <div className="space-y-8 px-8 pb-10 sm:px-14">
-        <div className="overflow-hidden rounded-lg border border-border">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-pink-50 text-left text-xs text-muted-foreground">
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  {L.description}
-                </th>
-                <th scope="col" className="px-2 py-2.5 text-right font-semibold">
-                  {L.qty}
-                </th>
-                <th scope="col" className="hidden px-2 py-2.5 text-right font-semibold sm:table-cell">
-                  {L.unitPrice}
-                </th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">
-                  {L.amount}
-                </th>
+        {/* Lines */}
+        <table className="mt-8 w-full border-collapse print:mt-6">
+          <thead>
+            <tr className="border-y-2 border-primary/70 text-left">
+              <th scope="col" className="w-8 py-2.5 pr-2 text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                {X.lineNo}
+              </th>
+              <th scope="col" className="py-2.5 pr-4 text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                {L.description}
+              </th>
+              <th scope="col" className="w-16 py-2.5 pr-4 text-right text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                {L.qty}
+              </th>
+              <th scope="col" className="hidden w-32 py-2.5 pr-4 text-right text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase sm:table-cell print:table-cell">
+                {L.unitPrice}
+              </th>
+              <th scope="col" className="w-32 py-2.5 text-right text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                {L.amount}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {doc.items.map((it, i) => (
+              <tr key={i} className="break-inside-avoid border-b border-border align-top">
+                <td className="tabular py-3 pr-2 text-muted-foreground print:py-2">{i + 1}</td>
+                <td className="py-3 pr-4 print:py-2">{it.description}</td>
+                <td className="tabular py-3 pr-4 text-right print:py-2">{qty(it.quantity_hundredths)}</td>
+                <td className="tabular hidden py-3 pr-4 text-right sm:table-cell print:table-cell print:py-2">{money(it.unit_price_cents)}</td>
+                <td className="tabular py-3 text-right font-medium print:py-2">{money(it.line_total_cents)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {doc.items.map((it, i) => (
-                <tr key={i} className="border-t border-border align-top">
-                  <td className="px-4 py-3">{it.description}</td>
-                  <td className="tabular px-2 py-3 text-right">{qty(it.quantity_hundredths)}</td>
-                  <td className="tabular hidden px-2 py-3 text-right sm:table-cell">{money(it.unit_price_cents)}</td>
-                  <td className="tabular px-4 py-3 text-right">{money(it.line_total_cents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <dl className="tabular space-y-1.5 border-t border-border bg-pink-25 px-4 py-3 text-sm">
-            <div className="flex justify-between">
-              <dt>{L.subtotal}</dt>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Totals */}
+        <div className="mt-5 flex justify-end break-inside-avoid print:mt-3">
+          <dl className="tabular w-full max-w-[300px] text-[13px]">
+            <div className="flex justify-between py-1.5 print:py-1">
+              <dt className="text-muted-foreground">{L.subtotal}</dt>
               <dd>{money(doc.subtotal_cents)}</dd>
             </div>
-            <div className="flex justify-between">
-              <dt>
+            <div className="flex justify-between py-1.5 print:py-1">
+              <dt className="text-muted-foreground">
                 {L.tax} {doc.tax_rate_bps / 100}%
               </dt>
               <dd>{money(doc.tax_cents)}</dd>
             </div>
-            <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
+            <div className="mt-1 flex justify-between border-t border-border-strong pt-2.5 pb-1.5 text-[15px] font-bold">
               <dt>{L.total}</dt>
               <dd>{money(doc.total_cents)}</dd>
             </div>
             {doc.paid_cents > 0 && (
-              <>
-                <div className="flex justify-between text-muted-foreground">
-                  <dt>{L.paid}</dt>
-                  <dd>−{money(doc.paid_cents)}</dd>
-                </div>
-                <div className="flex justify-between font-bold">
-                  <dt>{balance === 0 ? L.paidInFull : L.balance}</dt>
-                  <dd>{money(balance)}</dd>
-                </div>
-              </>
+              <div className="flex justify-between py-1.5 text-muted-foreground print:py-1">
+                <dt>{L.paid}</dt>
+                <dd>−{money(doc.paid_cents)}</dd>
+              </div>
+            )}
+            {!isVoid && (
+              <div className="mt-2 flex items-center justify-between rounded-md bg-primary px-3.5 py-2.5 text-primary-foreground">
+                <dt className="text-[12px] font-semibold tracking-[0.08em] uppercase">{balance === 0 ? L.paidInFull : L.balance}</dt>
+                <dd className="text-[16px] font-bold">{money(balance)}</dd>
+              </div>
             )}
           </dl>
         </div>
 
-        <div className="grid gap-6 text-sm sm:grid-cols-2">
-          {org.payment_instructions && !isVoid && balance > 0 && (
-            <section className="break-inside-avoid rounded-lg border border-border-strong bg-pink-25 p-4">
-              <h2 className="mb-1.5 text-xs font-bold tracking-wide text-primary uppercase">{L.howToPay}</h2>
-              <p className="leading-relaxed">
-                <Lines text={org.payment_instructions} />
-              </p>
-            </section>
-          )}
-          {doc.client_note && (
-            <section className="break-inside-avoid">
-              <h2 className="mb-1.5 text-xs font-bold tracking-wide text-muted-foreground uppercase">{L.notes}</h2>
-              <p className="leading-relaxed">
-                <Lines text={doc.client_note} />
-              </p>
-            </section>
-          )}
-        </div>
+        {/* Payment + notes */}
+        {((org.payment_instructions && !isVoid) || doc.client_note) && (
+          <section className="mt-10 grid gap-8 break-inside-avoid sm:grid-cols-2 print:mt-7 print:grid-cols-2">
+            {org.payment_instructions && !isVoid ? (
+              <div className="border-l-[3px] border-primary pl-4">
+                <Label>{L.howToPay}</Label>
+                <p className="mt-1.5 leading-relaxed">
+                  <Lines text={org.payment_instructions} />
+                </p>
+              </div>
+            ) : (
+              <div />
+            )}
+            {doc.client_note && (
+              <div>
+                <Label>{L.notes}</Label>
+                <p className="mt-1.5 leading-relaxed">
+                  <Lines text={doc.client_note} />
+                </p>
+              </div>
+            )}
+          </section>
+        )}
 
-        <p className="border-t border-border pt-4 text-xs text-muted-foreground">
-          {doc.fiscal_number ? (
-            <>
-              {L.fiscal} <span className="font-semibold text-foreground">{doc.fiscal_number}</span>
-              {doc.fiscal_date ? ` · ${formatDocDate(doc.fiscal_date, doc.language)}` : ""}
-            </>
-          ) : (
-            L.notFiscal
-          )}
-        </p>
+        {/* Footer */}
+        <footer className="mt-auto pt-12 break-inside-avoid print:pt-5">
+          <p className="mb-3 text-[13px] font-semibold text-primary">{X.thanks}</p>
+          <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-border pt-3 text-[10.5px] text-muted-foreground">
+            <p>
+              {doc.fiscal_number ? (
+                <>
+                  {L.fiscal} <span className="font-semibold text-foreground">{doc.fiscal_number}</span>
+                  {doc.fiscal_date ? ` · ${formatDocDate(doc.fiscal_date, doc.language)}` : ""}
+                </>
+              ) : (
+                L.notFiscal
+              )}
+            </p>
+            <p>
+              {orgName}
+              {org.tax_id ? ` · ${L.taxId} ${org.tax_id}` : ""} · {X.page} {invoiceNumber(doc.number)}
+            </p>
+          </div>
+        </footer>
       </div>
     </article>
   );

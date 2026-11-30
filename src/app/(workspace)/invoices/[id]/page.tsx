@@ -8,12 +8,31 @@ import { siteUrl } from "@/lib/env";
 import { formatDay, formatMoment, todayIn } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { whatsappLink } from "@/lib/phone";
-import { deleteDraftAction, deletePaymentAction, setLinkActiveAction } from "@/features/invoices/actions";
+import {
+  deleteDraftAction,
+  deletePaymentAction,
+  setLinkActiveAction,
+} from "@/features/invoices/actions";
 import { InvoiceDocument } from "@/features/invoices/document";
 import { InvoiceEditor } from "@/features/invoices/editor";
-import { FiscalForm, PaymentForm, SendLinks, VoidForm } from "@/features/invoices/forms";
-import { displayStatus, invoiceNumber, invoiceShareMessage, PAYMENT_METHODS, STATUS } from "@/features/invoices/model";
-import { billingOptions, getInvoice, toPublicInvoice } from "@/features/invoices/queries";
+import {
+  FiscalForm,
+  PaymentForm,
+  SendLinks,
+  VoidForm,
+} from "@/features/invoices/forms";
+import {
+  displayStatus,
+  invoiceNumber,
+  invoiceShareMessage,
+  PAYMENT_METHODS,
+  STATUS,
+} from "@/features/invoices/model";
+import {
+  billingOptions,
+  getInvoice,
+  toPublicInvoice,
+} from "@/features/invoices/queries";
 import { CopyLink, PrintButton } from "@/features/proposals/small";
 import { getRoster, memberLabel } from "@/features/workspace/roster";
 import { Badge } from "@/components/ui/badge";
@@ -23,19 +42,26 @@ import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = { title: "Invoice" };
 
-export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
+export default async function InvoicePage({
+  params,
+  searchParams,
+}: PageProps<"/invoices/[id]">) {
   const ws = await requirePermission("invoices:manage");
   const { id } = await params;
   const { error } = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
-  const [d, roster] = await Promise.all([getInvoice(ws.organization.id, id), getRoster(ws.organization.id)]);
+  const [d, roster] = await Promise.all([
+    getInvoice(ws.organization.id, id),
+    getRoster(ws.organization.id),
+  ]);
   if (!d) notFound();
   const { invoice: inv, items, payments, contacts } = d;
   const tz = ws.organization.timezone;
   const today = todayIn(tz);
   const shown = displayStatus(inv, today);
   const s = STATUS[shown];
-  const money = (c: number) => formatMoney({ cents: c, currency: inv.currency });
+  const money = (c: number) =>
+    formatMoney({ cents: c, currency: inv.currency });
   const balance = Math.max(inv.total_cents - inv.paid_cents, 0);
   const people = new Map(roster.map((m) => [m.user_id, memberLabel(m)]));
   const title = inv.number ? invoiceNumber(inv.number) : "Draft invoice";
@@ -47,9 +73,19 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       <>
         <PageHeader
           back={back}
-          eyebrow={<Badge tone={s.tone} icon={s.icon}>{s.label}</Badge>}
+          eyebrow={
+            <Badge tone={s.tone} icon={s.icon}>
+              {s.label}
+            </Badge>
+          }
           title={title}
-          description={inv.retainer_id ? "Monthly retainer draft. Review it, then issue." : inv.proposal_id ? "From the accepted proposal's payment schedule. Review it, then issue." : undefined}
+          description={
+            inv.retainer_id
+              ? "Monthly retainer draft. Review it, then issue."
+              : inv.proposal_id
+                ? "From the accepted proposal's payment schedule. Review it, then issue."
+                : undefined
+          }
           actions={
             <form action={deleteDraftAction.bind(null, inv.id)}>
               <button type="submit" className={buttonClass("danger", "sm")}>
@@ -59,7 +95,10 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           }
         />
         {error === "delete" && (
-          <p role="alert" className="mb-4 rounded-md border border-status-critical/20 bg-status-critical/8 px-3 py-2 text-sm text-status-critical">
+          <p
+            role="alert"
+            className="mb-4 rounded-md border border-status-critical/20 bg-status-critical/8 px-3 py-2 text-sm text-status-critical"
+          >
             Couldn&apos;t delete this draft.
           </p>
         )}
@@ -95,32 +134,44 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <PageHeader
-        back={back}
-        eyebrow={<Badge tone={s.tone} icon={s.icon}>{s.label}</Badge>}
-        title={title}
-        description={
-          <>
-            {inv.client && (
-              <Link href={`/clients/${inv.client.id}`} className="text-link hover:underline">
-                {inv.client.name}
-              </Link>
-            )}
-            {inv.project && (
-              <>
-                {" · "}
-                <Link href={`/projects/${inv.project.id}`} className="text-link hover:underline">
-                  {inv.project.name}
+      <div className="no-print">
+        <PageHeader
+          back={back}
+          eyebrow={
+            <Badge tone={s.tone} icon={s.icon}>
+              {s.label}
+            </Badge>
+          }
+          title={title}
+          description={
+            <>
+              {inv.client && (
+                <Link
+                  href={`/clients/${inv.client.id}`}
+                  className="text-link hover:underline"
+                >
+                  {inv.client.name}
                 </Link>
-              </>
-            )}
-          </>
-        }
-        actions={<PrintButton label="Print / PDF" />}
-      />
+              )}
+              {inv.project && (
+                <>
+                  {" · "}
+                  <Link
+                    href={`/projects/${inv.project.id}`}
+                    className="text-link hover:underline"
+                  >
+                    {inv.project.name}
+                  </Link>
+                </>
+              )}
+            </>
+          }
+          actions={<PrintButton label="Print / PDF" />}
+        />
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px] [&>*]:min-w-0">
-        <div className="h-fit overflow-hidden rounded-lg border border-border shadow-card print:border-0 print:shadow-none">
+        <div className="h-fit overflow-hidden rounded-lg border border-border shadow-card print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
           <InvoiceDocument doc={toPublicInvoice(d)} />
         </div>
 
@@ -141,16 +192,29 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
               </div>
               <div className="flex justify-between text-muted-foreground">
                 <dt>Due</dt>
-                <dd className={shown === "overdue" ? "font-semibold text-status-critical" : ""}>{inv.due_date ? formatDay(inv.due_date, today) : "—"}</dd>
+                <dd
+                  className={
+                    shown === "overdue"
+                      ? "font-semibold text-status-critical"
+                      : ""
+                  }
+                >
+                  {inv.due_date ? formatDay(inv.due_date, today) : "—"}
+                </dd>
               </div>
             </dl>
             <p className="mt-3 text-xs text-muted-foreground">
-              {inv.sent_at ? `Sent ${formatMoment(inv.sent_at, tz)}` : "Not sent yet"}
-              {inv.first_viewed_at ? ` · Opened by the client ${formatMoment(inv.first_viewed_at, tz)}` : ""}
+              {inv.sent_at
+                ? `Sent ${formatMoment(inv.sent_at, tz)}`
+                : "Not sent yet"}
+              {inv.first_viewed_at
+                ? ` · Opened by the client ${formatMoment(inv.first_viewed_at, tz)}`
+                : ""}
             </p>
             {inv.status === "void" && (
               <p className="mt-3 rounded-md border border-border bg-muted px-3 py-2 text-sm">
-                Voided {inv.voided_at ? formatMoment(inv.voided_at, tz) : ""}: {inv.void_reason}
+                Voided {inv.voided_at ? formatMoment(inv.voided_at, tz) : ""}:{" "}
+                {inv.void_reason}
               </p>
             )}
           </Card>
@@ -159,19 +223,38 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             {payments.length > 0 && (
               <ul className="divide-y divide-border border-b border-border">
                 {payments.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm">
-                    <span className="tabular font-semibold">{money(p.amount_cents)}</span>
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm"
+                  >
+                    <span className="tabular font-semibold">
+                      {money(p.amount_cents)}
+                    </span>
                     <span className="text-muted-foreground">
-                      {formatDay(p.paid_on, today)} · {PAYMENT_METHODS.find((m) => m.value === p.method)?.label}
+                      {formatDay(p.paid_on, today)} ·{" "}
+                      {PAYMENT_METHODS.find((m) => m.value === p.method)?.label}
                       {p.reference ? ` · ${p.reference}` : ""}
                     </span>
                     <span className="w-full text-xs text-muted-foreground">
-                      Recorded by {p.created_by ? (people.get(p.created_by) ?? "a former member") : "—"}
+                      Recorded by{" "}
+                      {p.created_by
+                        ? (people.get(p.created_by) ?? "a former member")
+                        : "—"}
                       {p.note ? ` · ${p.note}` : ""}
                     </span>
-                    <form action={deletePaymentAction.bind(null, p.id, inv.id)} className="ml-auto">
-                      <button type="submit" className="text-xs font-medium text-muted-foreground hover:text-status-critical hover:underline">
-                        Remove<span className="sr-only"> payment of {money(p.amount_cents)}</span>
+                    <form
+                      action={deletePaymentAction.bind(null, p.id, inv.id)}
+                      className="ml-auto"
+                    >
+                      <button
+                        type="submit"
+                        className="text-xs font-medium text-muted-foreground hover:text-status-critical hover:underline"
+                      >
+                        Remove
+                        <span className="sr-only">
+                          {" "}
+                          payment of {money(p.amount_cents)}
+                        </span>
                       </button>
                     </form>
                   </li>
@@ -180,22 +263,40 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             )}
             <div className="p-5">
               {inv.status === "issued" && balance > 0 ? (
-                <PaymentForm invoiceId={inv.id} balance={(balance / 100).toFixed(2)} today={today} />
+                <PaymentForm
+                  invoiceId={inv.id}
+                  balance={(balance / 100).toFixed(2)}
+                  today={today}
+                />
               ) : (
-                <p className="text-sm text-muted-foreground">{inv.status === "void" ? "Void invoices don't take payments." : "Paid in full."}</p>
+                <p className="text-sm text-muted-foreground">
+                  {inv.status === "void"
+                    ? "Void invoices don't take payments."
+                    : "Paid in full."}
+                </p>
               )}
             </div>
           </Card>
 
           {inv.status === "issued" && (
-            <Card title="Send to the client" description={linkActive ? "Anyone with this link can view and download the invoice." : "The client link is turned off."}>
+            <Card
+              title="Send to the client"
+              description={
+                linkActive
+                  ? "Anyone with this link can view and download the invoice."
+                  : "The client link is turned off."
+              }
+            >
               {link && linkActive ? (
                 <div className="space-y-3">
                   <CopyLink url={link} />
                   {contacts.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       {inv.client?.name} has no contacts yet.{" "}
-                      <Link href={`/clients/${inv.client_id}`} className="font-medium text-link hover:underline">
+                      <Link
+                        href={`/clients/${inv.client_id}`}
+                        className="font-medium text-link hover:underline"
+                      >
                         Add one
                       </Link>{" "}
                       to send by email or WhatsApp.
@@ -212,14 +313,27 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                           sender,
                         });
                         return (
-                          <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-sm">
+                          <li
+                            key={c.id}
+                            className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-sm"
+                          >
                             <span className="min-w-0 flex-1">
-                              <span className="block font-medium">{c.full_name}</span>
-                              <span className="block truncate text-xs text-muted-foreground">{[c.email, c.phone].filter(Boolean).join(" · ") || "No email or phone"}</span>
+                              <span className="block font-medium">
+                                {c.full_name}
+                              </span>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {[c.email, c.phone]
+                                  .filter(Boolean)
+                                  .join(" · ") || "No email or phone"}
+                              </span>
                             </span>
                             <SendLinks
                               invoiceId={inv.id}
-                              email={c.email ? `mailto:${c.email}?subject=${encodeURIComponent(msg.subject)}&body=${encodeURIComponent(msg.body)}` : null}
+                              email={
+                                c.email
+                                  ? `mailto:${c.email}?subject=${encodeURIComponent(msg.subject)}&body=${encodeURIComponent(msg.body)}`
+                                  : null
+                              }
                               whatsapp={whatsappLink(c.phone, msg.body)}
                             />
                           </li>
@@ -227,13 +341,27 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                       })}
                     </ul>
                   )}
-                  <p className="text-xs text-muted-foreground">Opens your email or WhatsApp with the message ready, in the invoice&apos;s language. Review it and press send.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Opens your email or WhatsApp with the message ready, in the
+                    invoice&apos;s language. Review it and press send.
+                  </p>
                   <div className="flex flex-wrap gap-4">
-                    <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline">
-                      <ExternalLink aria-hidden className="size-3.5" /> Open client view
+                    <a
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline"
+                    >
+                      <ExternalLink aria-hidden className="size-3.5" /> Open
+                      client view
                     </a>
-                    <form action={setLinkActiveAction.bind(null, inv.id, false)}>
-                      <button type="submit" className="text-sm font-medium text-status-critical hover:underline">
+                    <form
+                      action={setLinkActiveAction.bind(null, inv.id, false)}
+                    >
+                      <button
+                        type="submit"
+                        className="text-sm font-medium text-status-critical hover:underline"
+                      >
                         Turn off the link
                       </button>
                     </form>
@@ -241,7 +369,10 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                 </div>
               ) : (
                 <form action={setLinkActiveAction.bind(null, inv.id, true)}>
-                  <button type="submit" className={buttonClass("secondary", "sm")}>
+                  <button
+                    type="submit"
+                    className={buttonClass("secondary", "sm")}
+                  >
                     Turn the link back on
                   </button>
                 </form>
@@ -249,14 +380,26 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             </Card>
           )}
 
-          <Card title="Official tax invoice" description="The number of the electronic invoice issued in your invoicing system. It's printed on this invoice.">
-            <FiscalForm invoiceId={inv.id} defaults={{ fiscal_number: inv.fiscal_number ?? "", fiscal_date: inv.fiscal_date ?? "", internal_note: inv.internal_note ?? "" }} />
+          <Card
+            title="Official tax invoice"
+            description="The number of the electronic invoice issued in your invoicing system. It's printed on this invoice."
+          >
+            <FiscalForm
+              invoiceId={inv.id}
+              defaults={{
+                fiscal_number: inv.fiscal_number ?? "",
+                fiscal_date: inv.fiscal_date ?? "",
+                internal_note: inv.internal_note ?? "",
+              }}
+            />
           </Card>
 
           {inv.status === "issued" && (
             <Card title="Void">
               <details>
-                <summary className="cursor-pointer text-sm font-semibold text-status-critical">Void this invoice…</summary>
+                <summary className="cursor-pointer text-sm font-semibold text-status-critical">
+                  Void this invoice…
+                </summary>
                 <div className="mt-3">
                   <VoidForm invoiceId={inv.id} />
                 </div>

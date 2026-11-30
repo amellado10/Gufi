@@ -216,6 +216,22 @@ h3,
   }
   .proposal-doc {
     box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .proposal-cover {
+    page: proposal;
+    min-height: 10.9in;
+    break-after: page;
+  }
+  .proposal-body {
+    page: proposal;
+  }
+  .proposal-doc thead {
+    display: table-header-group;
+  }
+  .proposal-doc tfoot {
+    display: table-footer-group;
   }
   /* Invoices print on their own Letter page with no margins, so the browser adds no URL / date
      header or footer; the document has its own margins and keeps its brand colours. */
@@ -233,6 +249,13 @@ h3,
 }
 
 @page invoice {
+  size: letter;
+  margin: 0;
+}
+
+/* Proposals: every page has zero browser margins (no browser header / footer); the cover is
+   full-bleed and the body's repeating table head / foot provide each page's margins and footer. */
+@page proposal {
   size: letter;
   margin: 0;
 }

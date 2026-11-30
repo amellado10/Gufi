@@ -176,108 +176,6 @@ export default async function InvoicePage({
         </div>
 
         <div className="no-print space-y-6">
-          <Card title="Balance">
-            <dl className="tabular space-y-1.5 text-sm">
-              <div className="flex justify-between">
-                <dt>Total</dt>
-                <dd>{money(inv.total_cents)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>Paid</dt>
-                <dd>{money(inv.paid_cents)}</dd>
-              </div>
-              <div className="flex justify-between border-t border-border pt-1.5 font-bold">
-                <dt>{inv.status === "void" ? "Void" : "Balance"}</dt>
-                <dd>{inv.status === "void" ? "—" : money(balance)}</dd>
-              </div>
-              <div className="flex justify-between text-muted-foreground">
-                <dt>Due</dt>
-                <dd
-                  className={
-                    shown === "overdue"
-                      ? "font-semibold text-status-critical"
-                      : ""
-                  }
-                >
-                  {inv.due_date ? formatDay(inv.due_date, today) : "—"}
-                </dd>
-              </div>
-            </dl>
-            <p className="mt-3 text-xs text-muted-foreground">
-              {inv.sent_at
-                ? `Sent ${formatMoment(inv.sent_at, tz)}`
-                : "Not sent yet"}
-              {inv.first_viewed_at
-                ? ` · Opened by the client ${formatMoment(inv.first_viewed_at, tz)}`
-                : ""}
-            </p>
-            {inv.status === "void" && (
-              <p className="mt-3 rounded-md border border-border bg-muted px-3 py-2 text-sm">
-                Voided {inv.voided_at ? formatMoment(inv.voided_at, tz) : ""}:{" "}
-                {inv.void_reason}
-              </p>
-            )}
-          </Card>
-
-          <Card title="Payments" padded={false}>
-            {payments.length > 0 && (
-              <ul className="divide-y divide-border border-b border-border">
-                {payments.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm"
-                  >
-                    <span className="tabular font-semibold">
-                      {money(p.amount_cents)}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {formatDay(p.paid_on, today)} ·{" "}
-                      {PAYMENT_METHODS.find((m) => m.value === p.method)?.label}
-                      {p.reference ? ` · ${p.reference}` : ""}
-                    </span>
-                    <span className="w-full text-xs text-muted-foreground">
-                      Recorded by{" "}
-                      {p.created_by
-                        ? (people.get(p.created_by) ?? "a former member")
-                        : "—"}
-                      {p.note ? ` · ${p.note}` : ""}
-                    </span>
-                    <form
-                      action={deletePaymentAction.bind(null, p.id, inv.id)}
-                      className="ml-auto"
-                    >
-                      <button
-                        type="submit"
-                        className="text-xs font-medium text-muted-foreground hover:text-status-critical hover:underline"
-                      >
-                        Remove
-                        <span className="sr-only">
-                          {" "}
-                          payment of {money(p.amount_cents)}
-                        </span>
-                      </button>
-                    </form>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="p-5">
-              {inv.status === "issued" && balance > 0 ? (
-                <PaymentForm
-                  invoiceId={inv.id}
-                  balance={(balance / 100).toFixed(2)}
-                  today={today}
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {inv.status === "void"
-                    ? "Void invoices don't take payments."
-                    : "Paid in full."}
-                </p>
-              )}
-            </div>
-          </Card>
-
           {inv.status === "issued" && (
             <Card
               title="Send to the client"
@@ -379,6 +277,108 @@ export default async function InvoicePage({
               )}
             </Card>
           )}
+
+          <Card title="Balance">
+            <dl className="tabular space-y-1.5 text-sm">
+              <div className="flex justify-between">
+                <dt>Total</dt>
+                <dd>{money(inv.total_cents)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>Paid</dt>
+                <dd>{money(inv.paid_cents)}</dd>
+              </div>
+              <div className="flex justify-between border-t border-border pt-1.5 font-bold">
+                <dt>{inv.status === "void" ? "Void" : "Balance"}</dt>
+                <dd>{inv.status === "void" ? "—" : money(balance)}</dd>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <dt>Due</dt>
+                <dd
+                  className={
+                    shown === "overdue"
+                      ? "font-semibold text-status-critical"
+                      : ""
+                  }
+                >
+                  {inv.due_date ? formatDay(inv.due_date, today) : "—"}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-3 text-xs text-muted-foreground">
+              {inv.sent_at
+                ? `Sent ${formatMoment(inv.sent_at, tz)}`
+                : "Not sent yet"}
+              {inv.first_viewed_at
+                ? ` · Opened by the client ${formatMoment(inv.first_viewed_at, tz)}`
+                : ""}
+            </p>
+            {inv.status === "void" && (
+              <p className="mt-3 rounded-md border border-border bg-muted px-3 py-2 text-sm">
+                Voided {inv.voided_at ? formatMoment(inv.voided_at, tz) : ""}:{" "}
+                {inv.void_reason}
+              </p>
+            )}
+          </Card>
+
+          <Card title="Payments" padded={false}>
+            {payments.length > 0 && (
+              <ul className="divide-y divide-border border-b border-border">
+                {payments.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm"
+                  >
+                    <span className="tabular font-semibold">
+                      {money(p.amount_cents)}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {formatDay(p.paid_on, today)} ·{" "}
+                      {PAYMENT_METHODS.find((m) => m.value === p.method)?.label}
+                      {p.reference ? ` · ${p.reference}` : ""}
+                    </span>
+                    <span className="w-full text-xs text-muted-foreground">
+                      Recorded by{" "}
+                      {p.created_by
+                        ? (people.get(p.created_by) ?? "a former member")
+                        : "—"}
+                      {p.note ? ` · ${p.note}` : ""}
+                    </span>
+                    <form
+                      action={deletePaymentAction.bind(null, p.id, inv.id)}
+                      className="ml-auto"
+                    >
+                      <button
+                        type="submit"
+                        className="text-xs font-medium text-muted-foreground hover:text-status-critical hover:underline"
+                      >
+                        Remove
+                        <span className="sr-only">
+                          {" "}
+                          payment of {money(p.amount_cents)}
+                        </span>
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="p-5">
+              {inv.status === "issued" && balance > 0 ? (
+                <PaymentForm
+                  invoiceId={inv.id}
+                  balance={(balance / 100).toFixed(2)}
+                  today={today}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {inv.status === "void"
+                    ? "Void invoices don't take payments."
+                    : "Paid in full."}
+                </p>
+              )}
+            </div>
+          </Card>
 
           <Card
             title="Official tax invoice"

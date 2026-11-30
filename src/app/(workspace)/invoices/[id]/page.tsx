@@ -120,7 +120,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px] [&>*]:min-w-0">
-        <div className="overflow-hidden rounded-lg border border-border shadow-card print:border-0 print:shadow-none">
+        <div className="h-fit overflow-hidden rounded-lg border border-border shadow-card print:border-0 print:shadow-none">
           <InvoiceDocument doc={toPublicInvoice(d)} />
         </div>
 

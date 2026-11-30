@@ -53,12 +53,12 @@ export function PaymentForm({ invoiceId, balance, today }: { invoiceId: string; 
   return (
     <form action={formAction} className="space-y-4" noValidate>
       <FormMessage state={state} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Amount received" name="amount" required inputMode="decimal" defaultValue={v("amount") ?? balance} error={e.amount} />
         <TextField label="Date" name="paid_on" type="date" required defaultValue={v("paid_on") ?? today} max={today} error={e.paid_on} />
-        <SelectField label="Method" name="method" defaultValue={v("method") ?? "transfer"} options={PAYMENT_METHODS} />
+        <SelectField label="Method" name="method" defaultValue={v("method") ?? "transfer"} options={PAYMENT_METHODS} className="sm:col-span-2" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         <TextField label="Reference" name="reference" defaultValue={v("reference")} error={e.reference} placeholder="Transfer no., Yappy ID…" />
         <TextField label="Note" name="note" defaultValue={v("note")} error={e.note} />
       </div>

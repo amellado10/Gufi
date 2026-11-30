@@ -1,0 +1,130 @@
+<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+  <channel>
+    <title>Recent changes to Shopify's platform</title>
+    <link>https://shopify.dev/changelog</link>
+    <description>Shopify's developer changelog documents all changes to Shopify's platform. Find the latest news and learn about new platform opportunities.</description>
+    <language>en-us</language>
+    <ttl>40</ttl>
+    <pubDate>Fri, 27 Nov 2026 17:00:00 +0000</pubDate>
+    <lastBuildDate>Fri, 27 Nov 2026 17:00:00 +0000</lastBuildDate>
+    <category>Changelog</category>
+    <atom:link rel="self" type="application/rss+xml" href="https://shopify.dev/changelog/feed.xml"/>
+  <item>
+    <title>Storefront API 2027-01: ask `storeAvailability` for physical storefronts with `physicalStorefront: true`</title>
+    <description><![CDATA[ <div class=""><p>Storefront API version <code>2027-01</code> lets you ask <a href="https://shopify.dev/docs/api/storefront/latest/objects/storeavailability" target="_blank" class="body-link"><code>ProductVariant.storeAvailability</code></a> for walk-in storefront locations with a new <code>physicalStorefront</code> argument, without changing existing pickup behavior. Apps that query <code>storeAvailability</code> can now include or exclude storefronts explicitly, and no one needs to update existing queries.</p>
+<h2>What changed</h2>
+<p>In Storefront API <code>2027-01</code>, <code>ProductVariant.storeAvailability</code> has two new optional arguments, and <code>StoreAvailability</code> has two new fields:</p>
+<ul>
+<li><code>pickUpEnabled: Boolean</code>, default <code>true</code>: include locations that offer local pickup.  </li>
+<li><code>physicalStorefront: Boolean</code>, default off: also include locations the merchant has marked as a physical storefront, even when they don’t offer pickup. A variant is returned for one of these only when it is in stock there, or can be sold without stock.  </li>
+<li>The <code>StoreAvailability</code> fields <code>pickUpEnabled</code> and <code>physicalStorefront</code> tell you which kind each returned location entry is.</li>
+</ul>
+<p>The arguments combine with “or”: a location is returned if it matches any argument you set to <code>true</code>.</p>
+<p>A location that doesn’t offer pickup is still not returned when the variant is sold out there, or when the location is closed. A location that offers pickup stays in the list when the variant is sold out, with <code>available: false</code>, as it does today.</p>
+<h2>Who is affected</h2>
+<p>Apps that call <code>ProductVariant.storeAvailability</code> on Storefront API <code>2027-01</code> (or later versions that include this change) can opt in to filtering by walk-in storefronts.</p>
+<p>You don’t have to change anything. If you don’t pass any arguments, you still get only pickup locations, exactly as in <code>2026-10</code> and earlier. Only clients that want walk-in storefronts need to add arguments.</p>
+<h2>What to do</h2>
+<p>To also show physical storefronts alongside pickup locations, pass <code>physicalStorefront: true</code>:</p>
+<pre><code class="language-graphql">{
+  product(handle: &quot;example&quot;) {
+    selectedOrFirstAvailableVariant {
+      storeAvailability(first: 10, physicalStorefront: true) {
+        nodes {
+          location { name }
+          available
+          pickUpEnabled
+          physicalStorefront
+        }
+      }
+    }
+  }
+}
+</code></pre>
+<p>Use this pattern in your storefront queries when you want to surface walk-in locations, and read <code>pickUpEnabled</code> and <code>physicalStorefront</code> to show the right UI for each location.</p>
+<p>To list only walk-in storefronts and pickup stores that are also storefronts, pass <code>pickUpEnabled: false, physicalStorefront: true</code>. Use the returned <code>pickUpEnabled</code> to show a pickup button only where it is <code>true</code>.</p>
+<h3>Example</h3>
+<p>A shop has pickup at Leeds, pickup at Manchester (also marked as a storefront), and a walk-in storefront in Camden with pickup off. The variant is in stock at all three.</p>
+<p>| You send | You get |
+|</p>
+</div> ]]></description>
+    <pubDate>Fri, 27 Nov 2026 17:00:00 +0000</pubDate>
+    <atom:published>2026-11-27T17:00:00.000Z</atom:published>
+    <atom:updated>2026-11-27T17:00:00.000Z</atom:updated>
+    <category>API</category>
+    <category>Update</category>
+    <category>Storefront API</category>
+    <category>2027-01</category>
+    <link>https://shopify.dev/changelog/storefront-api-2027-01-ask-storeavailability-for-physical-storefronts-with-physicalstorefront-true</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/storefront-api-2027-01-ask-storeavailability-for-physical-storefronts-with-physicalstorefront-true</guid>
+  </item>
+<item>
+    <title>`eventBridgeServerPixelUpdate` and `pubSubServerPixelUpdate` now require user access to the app</title>
+    <description><![CDATA[ <div class=""><p>Starting November 20, 2026, the <a href="https://shopify.dev/docs/api/admin-graphql/latest/mutations/eventBridgeServerPixelUpdate" target="_blank" class="body-link"><code>eventBridgeServerPixelUpdate</code></a> and <a href="https://shopify.dev/docs/api/admin-graphql/latest/mutations/pubSubServerPixelUpdate" target="_blank" class="body-link"><code>pubSubServerPixelUpdate</code></a> mutations reject online access tokens for users who don't have access to the app. The change applies to all GraphQL Admin API versions.</p>
+<h2>What changed</h2>
+<p>Both mutations now require an <a href="https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens#offline-access-tokens" target="_blank" class="body-link">offline access token</a>, or an <a href="https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens#online-access-tokens" target="_blank" class="body-link">online access token</a> for a user who has access to the app. The <code>write_pixels</code>, <code>read_customer_events</code>, and <code>write_server_pixels</code> access scope requirements don't change.</p>
+<p>When the check fails, the mutation returns an access denied error and no payload, and the server pixel's endpoint stays the same. The error message is the same one you get for a missing access scope, so it doesn't mention user access.</p>
+<h2>Who's affected</h2>
+<p>This affects apps that call these mutations with an online access token for a staff member who doesn't have access to the app. Offline access tokens, and online access tokens for users who have access to the app, work as before.</p>
+<p>If your app calls these mutations with online access tokens, then make sure the staff member has access to your app in the Shopify admin, or call the mutations with an offline access token, for example from a background job. Handle the access denied error either way.</p>
+<h2>Why this matters</h2>
+<p>The update mutations now make the same user access check that <a href="https://shopify.dev/docs/api/admin-graphql/latest/mutations/serverPixelCreate" target="_blank" class="body-link"><code>serverPixelCreate</code></a> and <a href="https://shopify.dev/docs/api/admin-graphql/latest/mutations/serverPixelDelete" target="_blank" class="body-link"><code>serverPixelDelete</code></a> already make, so only a user who has access to an app can change where its server pixel sends events. This is a security fix, so it applies to all API versions without a deprecation period.</p>
+</div> ]]></description>
+    <pubDate>Fri, 20 Nov 2026 17:00:00 +0000</pubDate>
+    <atom:published>2026-11-20T17:00:00.000Z</atom:published>
+    <atom:updated>2026-11-20T17:00:00.000Z</atom:updated>
+    <category>Action Required</category>
+    <category>API</category>
+    <category>Breaking API Change</category>
+    <category>GraphQL Admin API</category>
+    <link>https://shopify.dev/changelog/eventbridgeserverpixelupdate-and-pubsubserverpixelupdate-now-require-user-access-to-the-app</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/eventbridgeserverpixelupdate-and-pubsubserverpixelupdate-now-require-user-access-to-the-app</guid>
+  </item>
+<item>
+    <title>File reference metafields can hold YouTube and Vimeo videos as of API version 2027-01</title>
+    <description><![CDATA[ <div class=""></div> ]]></description>
+    <pubDate>Fri, 20 Nov 2026 15:00:00 +0000</pubDate>
+    <atom:published>2026-11-20T15:00:00.000Z</atom:published>
+    <atom:updated>2026-11-20T19:36:02.000Z</atom:updated>
+    <category>API</category>
+    <category>Update</category>
+    <category>Metafields and metaobjects</category>
+    <category>2027-01</category>
+    <link>https://shopify.dev/changelog/file-reference-metafields-can-hold-youtube-and-vimeo-videos-as-of-api-version-2027-01</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/file-reference-metafields-can-hold-youtube-and-vimeo-videos-as-of-api-version-2027-01</guid>
+  </item>
+<item>
+    <title>App security updates: IP allowlist due tomorrow</title>
+    <description><![CDATA[ <div class=""><p>The busiest shopping weeks of the year are almost here. Thanks to everyone who’s already turned on an IP allowlist, enabled expiring tokens, and taken other steps to help keep merchants protected when it matters most.</p>
+<p><strong>This Friday, November 20, is the deadline for IP allowlist.</strong> We’re also sharing requirements that start December 1, and tooling updates to help you get ready for the next round of security improvements.</p>
+<h2>Action required</h2>
+<ul>
+<li><strong>Public apps without an IP allowlist are delisted after November 20, 2026</strong> Enable IP allowlists now to avoid delisting and being blocked from new installs. Existing installs keep working but will be flagged in merchant <strong>Settings &gt; Apps</strong> if they’re not compliant. Your app will be relisted automatically when you add an IP allowlist. Don’t wait, it only takes a few minutes. <a href="https://shopify.dev/docs/apps/build/dev-dashboard/ip-allowlist" target="_blank" class="body-link">Read the dev docs to learn how.</a></li>
+<li><strong>Custom apps need IP allowlist before being installed.</strong> After November 20, 2026, an IP allowlist must be enabled on a custom app before installing it on a store outside your organization. <a href="https://shopify.dev/changelog/ip-allowlists-are-now-required-for-custom-apps-installed-outside-your-organization" target="_blank" class="body-link">Read the changelog</a></li>
+<li><strong>Network access declarations required for apps that run on the online store.</strong> Apps that run code on the online store must declare <code>allowed_sources</code> in the <code>network_access</code> section of <code>shopify.app.toml</code>. The first deadline is December 1, 2026, followed by January 1, 2027. <a href="https://shopify.dev/changelog/posts/network-access-declarations-are-now-required-for-apps-that-run-on-the-online-store" target="_blank" class="body-link">Read the changelog</a></li>
+<li><strong>Expiring offline access tokens</strong> will be required for every custom app created on or after December 1, 2026. <a href="http://shopify.dev/changelog/expiring-offline-access-tokens-required-for-new-custom-apps-as-of-december-1-2026" target="_blank" class="body-link">Read the changelog</a></li>
+<li><strong>Apps that read abandoned checkout recovery URLs will require level 2 protected customer data access starting December 1, 2026</strong> for public apps and January 1, 2027 for partner custom apps. If your app uses these URLs, request access to name, email, phone, and address before your deadline. <a href="https://shopify.dev/changelog/posts/abandonedcheckouturl-now-requires-level-2-protected-customer-data-access" target="_blank" class="body-link">Read the changelog</a> </li>
+<li><strong>Merchant custom apps need to enable bulk operations before use.</strong> Merchant custom apps created in the <strong>Dev Dashboard</strong> or the <strong>Shopify admin</strong> must now explicitly enable bulk queries and mutations within the <strong>Settings</strong> section of the Dev Dashboard. <a href="https://shopify.dev/docs/apps/build/apis/graphql-admin/bulk-operations/queries#enabling-access-to-bulk-operations" target="_blank" class="body-link">Read the dev docs</a></li>
+<li><strong>Multi-factor authentication is now required on every partner account.</strong> <a href="https://shopify.dev/docs/apps/build/security/infrastructure-and-accounts/protect-the-accounts-that-control-your-app" target="_blank" class="body-link">Turn it on now</a>; we recommend <a href="http://accounts.shopify.com/account/security#enroll_passkey" target="_blank" class="body-link">passkeys</a>.</li>
+</ul>
+<p>For other upcoming security deadlines, see the <a href="https://shopify.dev/docs/apps/build/security#upcoming-security-deadlines" target="_blank" class="body-link">security deadlines calendar.</a></p>
+<h2>Also new this week</h2>
+<ul>
+<li><strong>Admin-created custom apps are now in Dev Dashboard,</strong> giving them the same high quality security tools as all other apps, including IP allowlists, API logs, and expiring tokens. Existing tokens keep working. <a href="https://shopify.dev/changelog/posts/admin-created-custom-apps-are-now-built-and-managed-in-the-dev-dashboard" target="_blank" class="body-link">Read the changelog</a></li>
+<li><strong>Declare that your app uses only expiring access tokens.</strong> Turn on the Admin API token expiry card in your app’s <strong>Settings</strong> to reject requests for non-expiring tokens, giving you confidence your migration is complete ahead of the deadline. <a href="https://shopify.dev/changelog/opt-in-to-admin-api-token-expiry-in-the-dev-dashboard" target="_blank" class="body-link">Read the changelog</a></li>
+</ul>
+<h2>Get help</h2>
+<p>If you see something suspicious, tell us right away at <a href="mailto:partner-security-reports@shopify.com" target="_blank" class="body-link">partner-security-reports@shopify.com</a>. You're responsible for fixing it and notifying affected merchants, and we'll support you through it. For general security questions, contact <a href="https://help.shopify.com/en/support" target="_blank" class="body-link">Shopify Support.</a></p>
+<p>For guidance on all our security practices, and a complete timeline, see the <a href="https://shopify.dev/docs/apps/build/security" target="_blank" class="body-link">App Security Hub.</a> We're here to answer questions on the <a href="https://community.shopify.dev/c/dev-platform/app-security/38" target="_blank" class="body-link">App Security board</a> in the developer community.</p>
+</div> ]]></description>
+    <pubDate>Thu, 19 Nov 2026 21:20:00 +0000</pubDate>
+    <atom:published>2026-11-19T21:20:00.000Z</atom:published>
+    <atom:updated>2026-11-20T21:11:20.000Z</atom:updated>
+    <category>Action Required</category>
+    <category>Platform</category>
+    <category>New</category>
+    <link>https://shopify.dev/changelog/app-security-updates-ip-allowlist-due-tomorrow</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/app-security-updates-ip-allowlist-due-tomorrow</guid>
+  </item>
+</channel>
+</rss>

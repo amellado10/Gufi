@@ -1,7 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FolderKanban, Globe, Mail, MessageCircle, Pencil, Phone, Plus, Target, Users } from "lucide-react";
+import {
+  FolderKanban,
+  Globe,
+  Mail,
+  MessageCircle,
+  Pencil,
+  Phone,
+  Plus,
+  Target,
+  Users,
+} from "lucide-react";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { can } from "@/lib/roles";
@@ -15,6 +25,9 @@ import { PROJECT_STATUS } from "@/features/projects/status";
 import { getRoster, memberLabel } from "@/features/workspace/roster";
 import { listDeals, listStages } from "@/features/pipeline/queries";
 import { formatMoney } from "@/lib/money";
+import { deleteStoreAction } from "@/features/shopify/actions";
+import { StoreForm } from "@/features/shopify/forms";
+import { listMatches, listStores } from "@/features/shopify/queries";
 import { whatsappLink } from "@/lib/phone";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -24,22 +37,38 @@ import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = { title: "Client" };
 
-export default async function ClientPage({ params }: PageProps<"/clients/[id]">) {
+export default async function ClientPage({
+  params,
+}: PageProps<"/clients/[id]">) {
   const ws = await requireWorkspace();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const canContacts = can(ws.role, "contacts:read");
   const seesPipeline = can(ws.role, "pipeline:read");
-  const [client, contacts, projects, roster, deals, stages] = await Promise.all([
-    getClientDetail(ws.organization.id, id),
-    canContacts ? listContacts(ws.organization.id, id) : Promise.resolve([]),
-    listProjects(ws.organization.id, { clientId: id }),
-    getRoster(ws.organization.id),
-    seesPipeline ? listDeals(ws.organization.id, { clientId: id }) : Promise.resolve([]),
-    seesPipeline ? listStages(ws.organization.id) : Promise.resolve([]),
-  ]);
+  const [client, contacts, projects, roster, deals, stages] = await Promise.all(
+    [
+      getClientDetail(ws.organization.id, id),
+      canContacts ? listContacts(ws.organization.id, id) : Promise.resolve([]),
+      listProjects(ws.organization.id, { clientId: id }),
+      getRoster(ws.organization.id),
+      seesPipeline
+        ? listDeals(ws.organization.id, { clientId: id })
+        : Promise.resolve([]),
+      seesPipeline ? listStages(ws.organization.id) : Promise.resolve([]),
+    ],
+  );
   const stageById = new Map(stages.map((st) => [st.id, st]));
   if (!client) notFound();
+  const manager = ws.role === "admin" || ws.role === "project_manager";
+  const [stores, storeMatches] = await Promise.all([
+    listStores(ws.organization.id, id),
+    manager
+      ? listMatches(ws.organization.id, { clientId: id })
+      : Promise.resolve([]),
+  ]);
+  const openMatches = storeMatches.filter(
+    (m) => m.status !== "dismissed" && m.status !== "done",
+  );
   const s = CLIENT_STATUS[client.status];
   const owner = roster.find((m) => m.user_id === client.owner_id);
   const today = todayIn(ws.organization.timezone);
@@ -74,12 +103,14 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
         <div className="space-y-6">
           <Card title="Projects" padded={false}>
             {projects.length === 0 ? (
               <EmptyState icon={FolderKanban} title="No projects yet">
-                {can(ws.role, "projects:write") ? "Create the first project for this client." : "No projects you can see."}
+                {can(ws.role, "projects:write")
+                  ? "Create the first project for this client."
+                  : "No projects you can see."}
               </EmptyState>
             ) : (
               <ul className="divide-y divide-border">
@@ -87,12 +118,21 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
                   const ps = PROJECT_STATUS[p.status];
                   return (
                     <li key={p.id}>
-                      <Link href={`/projects/${p.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 hover:bg-muted">
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</span>
+                      <Link
+                        href={`/projects/${p.id}`}
+                        className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 hover:bg-muted"
+                      >
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                          {p.name}
+                        </span>
                         <Badge tone={ps.tone} icon={ps.icon}>
                           {ps.label}
                         </Badge>
-                        <span className="tabular w-24 text-right text-[13px] text-muted-foreground">{p.due_date ? `Due ${formatDay(p.due_date, today)}` : "No due date"}</span>
+                        <span className="tabular w-24 text-right text-[13px] text-muted-foreground">
+                          {p.due_date
+                            ? `Due ${formatDay(p.due_date, today)}`
+                            : "No due date"}
+                        </span>
                       </Link>
                     </li>
                   );
@@ -107,7 +147,10 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
               padded={false}
               action={
                 can(ws.role, "pipeline:write") ? (
-                  <Link href={`/pipeline/new?client=${id}`} className="text-sm font-medium text-link hover:underline">
+                  <Link
+                    href={`/pipeline/new?client=${id}`}
+                    className="text-sm font-medium text-link hover:underline"
+                  >
                     New deal
                   </Link>
                 ) : undefined
@@ -121,11 +164,31 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
                     const st = stageById.get(d.stage_id);
                     return (
                       <li key={d.id}>
-                        <Link href={`/pipeline/${d.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 hover:bg-muted">
-                          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{d.title}</span>
-                          <Badge tone={st?.kind === "won" ? "good" : st?.kind === "lost" ? "neutral" : "info"}>{st?.name}</Badge>
+                        <Link
+                          href={`/pipeline/${d.id}`}
+                          className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 hover:bg-muted"
+                        >
+                          <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                            {d.title}
+                          </span>
+                          <Badge
+                            tone={
+                              st?.kind === "won"
+                                ? "good"
+                                : st?.kind === "lost"
+                                  ? "neutral"
+                                  : "info"
+                            }
+                          >
+                            {st?.name}
+                          </Badge>
                           <span className="tabular w-24 text-right text-[13px] text-muted-foreground">
-                            {d.value_cents !== null ? formatMoney({ cents: d.value_cents, currency: d.currency }) : "—"}
+                            {d.value_cents !== null
+                              ? formatMoney({
+                                  cents: d.value_cents,
+                                  currency: d.currency,
+                                })
+                              : "—"}
                           </span>
                         </Link>
                       </li>
@@ -137,42 +200,69 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
           )}
 
           {canContacts && (
-            <Card title="Contacts" description="People at this client." padded={false}>
+            <Card
+              title="Contacts"
+              description="People at this client."
+              padded={false}
+            >
               {contacts.length === 0 ? (
                 <EmptyState icon={Users} title="No contacts yet" />
               ) : (
                 <ul className="divide-y divide-border">
                   {contacts.map((c) => (
-                    <li key={c.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3">
+                    <li
+                      key={c.id}
+                      className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3"
+                    >
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold">
                           {c.full_name}
                           {c.email?.endsWith("@example.com") && (
-                            <span className="ml-2 rounded border border-status-warning/40 px-1.5 text-[10px] font-semibold text-status-warning">Placeholder</span>
+                            <span className="ml-2 rounded border border-status-warning/40 px-1.5 text-[10px] font-semibold text-status-warning">
+                              Placeholder
+                            </span>
                           )}
                         </span>
-                        {c.title && <span className="block text-xs text-muted-foreground">{c.title}</span>}
+                        {c.title && (
+                          <span className="block text-xs text-muted-foreground">
+                            {c.title}
+                          </span>
+                        )}
                       </span>
                       {c.email && (
-                        <a href={`mailto:${c.email}`} className="inline-flex items-center gap-1 text-[13px] text-link hover:underline">
+                        <a
+                          href={`mailto:${c.email}`}
+                          className="inline-flex items-center gap-1 text-[13px] text-link hover:underline"
+                        >
                           <Mail aria-hidden className="size-3.5" />
                           {c.email}
                         </a>
                       )}
                       {c.phone && (
-                        <a href={`tel:${c.phone}`} className="inline-flex items-center gap-1 text-[13px] text-link hover:underline">
+                        <a
+                          href={`tel:${c.phone}`}
+                          className="inline-flex items-center gap-1 text-[13px] text-link hover:underline"
+                        >
                           <Phone aria-hidden className="size-3.5" />
                           {c.phone}
                         </a>
                       )}
                       {c.phone && whatsappLink(c.phone, "") && (
-                        <a href={whatsappLink(c.phone, "")!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] text-link hover:underline">
+                        <a
+                          href={whatsappLink(c.phone, "")!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[13px] text-link hover:underline"
+                        >
                           <MessageCircle aria-hidden className="size-3.5" />
                           WhatsApp
                         </a>
                       )}
                       {can(ws.role, "contacts:write") && (
-                        <Link href={`/clients/${id}/contacts/${c.id}`} className="text-[13px] font-medium text-link hover:underline">
+                        <Link
+                          href={`/clients/${id}/contacts/${c.id}`}
+                          className="text-[13px] font-medium text-link hover:underline"
+                        >
                           Edit
                         </Link>
                       )}
@@ -190,37 +280,142 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
           )}
         </div>
 
-        <Card title="Details">
-          <dl className="space-y-3 text-sm">
-            <div>
-              <dt className="text-xs font-semibold text-muted-foreground">Website</dt>
-              <dd>
-                {client.website ? (
-                  <a href={client.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-link hover:underline">
-                    <Globe aria-hidden className="size-3.5" />
-                    {client.domain}
-                  </a>
-                ) : (
-                  "—"
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-semibold text-muted-foreground">Legal name</dt>
-              <dd>{client.legal_name || "—"}</dd>
-            </div>
-            {client.notes && (
+        <div className="space-y-6">
+          <section id="shopify" className="scroll-mt-20">
+            <Card
+              title="Shopify store"
+              description={
+                stores.length
+                  ? "What Güfi AI checks each Shopify update against."
+                  : "Add the client's store so Güfi AI can tell you which Shopify updates affect them."
+              }
+            >
+              {stores.map((st) => (
+                <div
+                  key={st.id}
+                  className="mb-4 border-b border-border pb-4 last:mb-0 last:border-0 last:pb-0"
+                >
+                  {manager ? (
+                    <details>
+                      <summary className="cursor-pointer text-sm font-semibold">
+                        {st.domain}
+                      </summary>
+                      <div className="mt-3">
+                        <StoreForm
+                          storeId={st.id}
+                          clients={[]}
+                          lockClient
+                          defaults={{
+                            client_id: st.client_id,
+                            domain: st.domain,
+                            plan: st.plan,
+                            markets: st.markets.join(", "),
+                            business_model: st.business_model,
+                            storefront: st.storefront,
+                            theme_name: st.theme_name ?? "",
+                            apps: st.apps.join("\n"),
+                            api_version: st.api_version ?? "",
+                            custom_apps: st.custom_apps ?? "",
+                            goals: st.goals ?? "",
+                            notes: st.notes ?? "",
+                          }}
+                        />
+                        <form
+                          action={deleteStoreAction.bind(null, st.id, id)}
+                          className="mt-3"
+                        >
+                          <button
+                            type="submit"
+                            className="text-xs font-medium text-status-critical hover:underline"
+                          >
+                            Remove this store profile
+                          </button>
+                        </form>
+                      </div>
+                    </details>
+                  ) : (
+                    <p className="text-sm font-semibold">{st.domain}</p>
+                  )}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {st.plan === "unknown" ? "Plan unknown" : st.plan} ·{" "}
+                    {st.markets.length
+                      ? st.markets.join(", ")
+                      : "markets unknown"}
+                  </p>
+                </div>
+              ))}
+              {manager && openMatches.length > 0 && (
+                <Link
+                  href="/shopify?tab=opportunities"
+                  className="mt-3 block rounded-md border border-border-strong bg-pink-50 px-3 py-2 text-sm font-medium text-link hover:underline"
+                >
+                  {openMatches.length} Shopify opportunit
+                  {openMatches.length === 1 ? "y" : "ies"} for this client
+                </Link>
+              )}
+              {manager && stores.length === 0 && (
+                <StoreForm
+                  storeId={null}
+                  clients={[]}
+                  lockClient
+                  defaults={{ client_id: id }}
+                />
+              )}
+              {!manager && stores.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  No store profile yet.
+                </p>
+              )}
+            </Card>
+          </section>
+
+          <Card title="Details">
+            <dl className="space-y-3 text-sm">
               <div>
-                <dt className="text-xs font-semibold text-muted-foreground">Internal notes</dt>
-                <dd className="whitespace-pre-wrap">{client.notes}</dd>
+                <dt className="text-xs font-semibold text-muted-foreground">
+                  Website
+                </dt>
+                <dd>
+                  {client.website ? (
+                    <a
+                      href={client.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-link hover:underline"
+                    >
+                      <Globe aria-hidden className="size-3.5" />
+                      {client.domain}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
               </div>
-            )}
-            <div>
-              <dt className="text-xs font-semibold text-muted-foreground">Added</dt>
-              <dd className="tabular">{formatMoment(client.created_at, ws.organization.timezone)}</dd>
-            </div>
-          </dl>
-        </Card>
+              <div>
+                <dt className="text-xs font-semibold text-muted-foreground">
+                  Legal name
+                </dt>
+                <dd>{client.legal_name || "—"}</dd>
+              </div>
+              {client.notes && (
+                <div>
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Internal notes
+                  </dt>
+                  <dd className="whitespace-pre-wrap">{client.notes}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-xs font-semibold text-muted-foreground">
+                  Added
+                </dt>
+                <dd className="tabular">
+                  {formatMoment(client.created_at, ws.organization.timezone)}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+        </div>
       </div>
     </>
   );

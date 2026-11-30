@@ -1,0 +1,84 @@
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Shopify Changelog RSS</title>
+    <link>https://changelog.shopify.com/</link>
+    <description>The Shopify Changelog RSS feed.</description>
+    <language>en-us</language>
+    <ttl>40</ttl>
+    <pubDate>Wed, 25 Nov 2026 12:00:00 -0500</pubDate>
+    <lastBuildDate>Tue, 24 Nov 2026 11:36:04 -0500</lastBuildDate>
+    <category>Changelog</category>
+    <atom:link rel="self" type="application/rss+xml" href="https://changelog.shopify.com/feed"/>
+    <item>
+      <title>Get more evidence for chargebacks on Agentic orders</title>
+      <description>
+        <![CDATA[<p>When an AI shopping assistant places an order for a customer, the order looks like any other order in your Shopify admin. If the customer later says they didn't authorize the payment, your own records can't show what the customer set up.</p>
+
+<p>Shopify-provided information from checkout is now added to your chargeback response for these orders. The response includes a <strong>Payment authorization record</strong> with the spending limit that the customer set for the assistant, the payment approval that was recorded at checkout, and the assistant's name when it's known. The written defense uses this record too. It's added automatically, so you don't need to do anything.</p>
+
+<p>Learn more about <a href="https://help.shopify.com/manual/payments/chargebacks/chargeback-process#automatic-evidence">evidence that's included automatically</a> in the Shopify Help Center.</p>
+]]>
+      </description>
+      <pubDate>Wed, 25 Nov 2026 12:00:00 -0500</pubDate>
+      <category>Admin</category>
+      <link>https://changelog.shopify.com/posts/get-more-evidence-for-chargebacks-on-agentic-orders</link>
+    </item>
+<item>
+      <title>Choose which staff get chargeback notifications</title>
+      <description>
+        <![CDATA[<p>Dispute notifications can now reach the staff who handle your disputes, not only the store owner. Staff with permission to manage disputes can get email, push, and in-admin updates when a chargeback or inquiry is opened, escalated, won, or lost.</p>
+
+<p>To choose who receives them, use the <strong>Order dispute updates</strong> notification in <strong>Settings</strong> &gt; <strong>Notifications</strong> &gt; <strong>Staff notifications</strong>. You can turn it on or off for each recipient, or for your whole store.</p>
+
+<ul>
+<li>New stores: The notification is on by default.</li>
+<li>Existing stores: The notification is on for the store owner. Recipients that you add are set to receive it by default.</li>
+<li>Staff receive dispute notifications only when they have permission to manage disputes and the notification is turned on for them.</li>
+</ul>
+
+<p>Learn more about <a href="https://help.shopify.com/manual/fulfillment/setup/notifications/staff-notifications#order-dispute-updates">the Order dispute updates notification</a> in the Shopify Help Center.</p>
+]]>
+      </description>
+      <pubDate>Wed, 25 Nov 2026 12:00:00 -0500</pubDate>
+      <category>Payments</category>
+      <link>https://changelog.shopify.com/posts/choose-which-staff-get-chargeback-notifications</link>
+    </item>
+<item>
+      <title>Fraud and unauthorized chargebacks now include payment verification proof</title>
+      <description>
+        <![CDATA[<p>When a customer's bank files a chargeback that says a purchase wasn't authorized, the strongest proof often comes from the payment itself. That proof is now added to your response automatically:</p>
+
+<ul>
+<li>Card security code (CVV) and address verification (AVS) results, and the authorization code</li>
+<li>3D Secure authentication details, when the customer completed 3D Secure and the result supports your case</li>
+<li>Chip (EMV) data and a payment receipt, for payments made in person</li>
+<li>For Visa, the customer's earlier undisputed orders that meet Visa's Compelling Evidence 3.0 requirements, labeled so that the bank can identify them</li>
+</ul>
+
+<p>You don't need to find or upload any of this; Shopify Payments handles it for you. You can still add your own evidence before you submit.</p>
+
+<p>Learn more about <a href="https://help.shopify.com/manual/payments/chargebacks/chargeback-process#automatic-evidence">evidence that's included automatically</a> in the Shopify Help Center.</p>
+]]>
+      </description>
+      <pubDate>Wed, 25 Nov 2026 12:00:00 -0500</pubDate>
+      <category>Payments</category>
+      <link>https://changelog.shopify.com/posts/fraud-and-unauthorized-chargebacks-now-include-payment-verification-proof</link>
+    </item>
+<item>
+      <title>Get AI-written responses for every chargeback reason</title>
+      <description>
+        <![CDATA[<p>When a customer disputes a card payment, your response now includes a defense of your case that's written for you by Shopify using AI, whatever the reason for the dispute. Before, this was available only for <strong>product not received</strong> disputes.</p>
+
+<p>The defence combines the evidence that you submit with the evidence that's included automatically. It addresses what the card network and the card-issuing bank require for that reason code. Your evidence follows the defense as titled exhibits, in an order that supports the argument.</p>
+
+<p>The defense is included by default. To leave it out, deselect <strong>Include Shopify-generated insights to strengthen case (recommended)</strong> in the evidence submission form.</p>
+
+<p>Learn more about <a href="https://help.shopify.com/manual/payments/chargebacks/chargeback-process#chargeback-process">the chargeback process</a> in the Shopify Help Center.</p>
+]]>
+      </description>
+      <pubDate>Wed, 25 Nov 2026 12:00:00 -0500</pubDate>
+      <category>Payments</category>
+      <link>https://changelog.shopify.com/posts/get-ai-written-responses-for-every-chargeback-reason</link>
+    </item>
+</channel>
+</rss>

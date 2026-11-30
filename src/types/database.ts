@@ -1033,6 +1033,159 @@ export type Database = {
           },
         ];
       };
+      shopify_updates: {
+        Row: {
+          id: string;
+          source: "merchant" | "developer";
+          url: string;
+          title: string;
+          published_at: string;
+          categories: string[];
+          content: string;
+          content_hash: string;
+          retrieved_at: string;
+          analysis: Json | null;
+          analysis_hash: string | null;
+          analyzed_at: string | null;
+          analysis_error: string | null;
+          urgency: "critical" | "high" | "normal" | "low" | null;
+          kind: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          source: "merchant" | "developer";
+          url: string;
+          title: string;
+          published_at: string;
+          categories?: string[];
+          content?: string;
+          content_hash: string;
+          retrieved_at?: string;
+          analysis?: Json | null;
+          analysis_hash?: string | null;
+          analyzed_at?: string | null;
+          analysis_error?: string | null;
+          urgency?: "critical" | "high" | "normal" | "low" | null;
+          kind?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["shopify_updates"]["Insert"]>;
+        Relationships: [];
+      };
+      job_runs: {
+        Row: { id: number; kind: string; status: "running" | "succeeded" | "partial" | "failed"; started_at: string; finished_at: string | null; stats: Json; error: string | null };
+        Insert: { kind: string; status?: "running" | "succeeded" | "partial" | "failed"; started_at?: string; finished_at?: string | null; stats?: Json; error?: string | null };
+        Update: Partial<Database["public"]["Tables"]["job_runs"]["Insert"]>;
+        Relationships: [];
+      };
+      client_stores: {
+        Row: {
+          id: string;
+          organization_id: string;
+          client_id: string;
+          domain: string;
+          plan: string;
+          markets: string[];
+          business_model: string;
+          storefront: string;
+          theme_name: string | null;
+          apps: string[];
+          api_version: string | null;
+          custom_apps: string | null;
+          goals: string | null;
+          notes: string | null;
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          organization_id: string;
+          client_id: string;
+          domain: string;
+          plan?: string;
+          markets?: string[];
+          business_model?: string;
+          storefront?: string;
+          theme_name?: string | null;
+          apps?: string[];
+          api_version?: string | null;
+          custom_apps?: string | null;
+          goals?: string | null;
+          notes?: string | null;
+          created_by?: string | null;
+        };
+        Update: Partial<Omit<Database["public"]["Tables"]["client_stores"]["Insert"], "organization_id" | "id">>;
+        Relationships: [
+          {
+            foreignKeyName: "client_stores_organization_id_client_id_fkey";
+            columns: ["organization_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      shopify_matches: {
+        Row: {
+          id: string;
+          organization_id: string;
+          update_id: string;
+          store_id: string;
+          relevance: "high" | "medium" | "low";
+          reasons: string;
+          opportunity: string | null;
+          value_estimate: string | null;
+          effort_estimate: string | null;
+          estimate_cents: number | null;
+          outreach_es: string | null;
+          outreach_en: string | null;
+          status: "new" | "reviewing" | "proposed" | "dismissed" | "done";
+          task_id: string | null;
+          deal_id: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          organization_id: string;
+          update_id: string;
+          store_id: string;
+          relevance: "high" | "medium" | "low";
+          reasons: string;
+          opportunity?: string | null;
+          value_estimate?: string | null;
+          effort_estimate?: string | null;
+          estimate_cents?: number | null;
+          outreach_es?: string | null;
+          outreach_en?: string | null;
+          status?: "new" | "reviewing" | "proposed" | "dismissed" | "done";
+        };
+        Update: { status?: "new" | "reviewing" | "proposed" | "dismissed" | "done"; task_id?: string | null; deal_id?: string | null };
+        Relationships: [
+          {
+            foreignKeyName: "shopify_matches_update_id_fkey";
+            columns: ["update_id"];
+            isOneToOne: false;
+            referencedRelation: "shopify_updates";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shopify_matches_organization_id_store_id_fkey";
+            columns: ["organization_id", "store_id"];
+            isOneToOne: false;
+            referencedRelation: "client_stores";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      shopify_reviews: {
+        Row: { organization_id: string; update_id: string; reviewed_at: string; stores_checked: number; matches: number };
+        Insert: { organization_id: string; update_id: string; reviewed_at?: string; stores_checked?: number; matches?: number };
+        Update: never;
+        Relationships: [];
+      };
+      shopify_briefings: {
+        Row: { id: string; organization_id: string; week_start: string; content: Json; created_at: string };
+        Insert: { id?: string; organization_id: string; week_start: string; content: Json };
+        Update: never;
+        Relationships: [];
+      };
       team_calendars: {
         Row: { id: string; organization_id: string; connection_user_id: string; calendar_id: string; label: string; created_by: string | null } & Timestamps;
         Insert: { id?: string; organization_id: string; connection_user_id: string; calendar_id: string; label: string; created_by?: string | null };

@@ -177,3 +177,16 @@
 - Access: admins and finance only (RLS). PMs see a project's invoiced / collected / to collect
   through project finances. Workspace invoice details (legal name, RUC, address, payment
   instructions) are set in Settings by admins.
+
+## 2026-11-29: Shopify intelligence
+
+- Owner decisions: daily automatic refresh of Shopify's official changelogs; full Claude analysis
+  (summary, release status, eligibility, technical plan, effort; per-client matching with reasons,
+  hour estimates and draft outreach; weekly briefing); store profiles entered by hand now, with a
+  "Connect store" button once a public Güfi Shopify app is approved (see `docs/integrations.md`).
+- Nothing is sent to clients and no store is touched: matches create drafts; "Create task" and
+  "Create deal" are explicit buttons; deals start with no value (no invented prices).
+- Visibility: updates and weekly briefings (public information, no client names) for all members;
+  store profiles for whoever can see the client; matches, estimates and drafts for admins and PMs.
+- First use of the Supabase service key in the app: only the background job, server-only
+  (`src/lib/supabase/service.ts`), protected by `CRON_SECRET`.

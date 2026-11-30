@@ -12,6 +12,7 @@ import { dueGroup } from "@/features/tasks/model";
 import { listTasksFor } from "@/features/tasks/queries";
 import { formatMoneyWhole } from "@/lib/money";
 import { PROJECT_STATUS } from "@/features/projects/status";
+import { listMatches } from "@/features/shopify/queries";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,13 +37,17 @@ export default async function OverviewPage() {
   const ws = await requireWorkspace();
   const today = todayIn(ws.organization.timezone);
   const seesPipeline = can(ws.role, "pipeline:read");
-  const [o, money, stages, deals, myTasks] = await Promise.all([
+  const manager = ws.role === "admin" || ws.role === "project_manager";
+  const [o, money, stages, deals, myTasks, shopifyMatches] = await Promise.all([
     getOverview(ws.organization.id, today),
     can(ws.role, "finance:read") ? getCompanySnapshot(ws.organization.id) : Promise.resolve(null),
     seesPipeline ? listStages(ws.organization.id) : Promise.resolve([]),
     seesPipeline ? listDeals(ws.organization.id) : Promise.resolve([]),
     listTasksFor(ws.organization.id, { userId: ws.user.id }),
+    manager ? listMatches(ws.organization.id) : Promise.resolve([]),
   ]);
+  // Critical Shopify updates (breaking, deprecations, security) that affect a client store.
+  const shopifyCritical = shopifyMatches.filter((m) => m.update?.urgency === "critical" && (m.status === "new" || m.status === "reviewing"));
   const dueTasks = myTasks
     .filter((t) => ["overdue", "today", "week"].includes(dueGroup(t.due_date, today)))
     .sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""));
@@ -88,6 +93,19 @@ export default async function OverviewPage() {
         </Card>
       ) : (
         <>
+          {shopifyCritical.length > 0 && (
+            <Link
+              href="/shopify?tab=opportunities"
+              className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-status-critical/30 bg-status-critical/5 px-4 py-3 text-sm hover:bg-status-critical/10"
+            >
+              <TriangleExclamationPoint aria-hidden className="size-4 shrink-0 text-status-critical" />
+              <span className="font-semibold text-status-critical">Shopify: action required</span>
+              <span className="min-w-60 flex-1">
+                {shopifyCritical.length} critical update{shopifyCritical.length === 1 ? "" : "s"} affect{shopifyCritical.length === 1 ? "s" : ""}{" "}
+                {[...new Set(shopifyCritical.map((m) => m.store?.client?.name).filter(Boolean))].slice(0, 3).join(", ")}. Review in Shopify intelligence.
+              </span>
+            </Link>
+          )}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <Stat label="Active clients" value={o.activeClients} hint={`${o.prospects} prospect${o.prospects === 1 ? "" : "s"}`} href="/clients?status=active" />
             <Stat label="Open projects" value={o.openProjects} hint="Planning, in progress or on hold" href="/projects" />

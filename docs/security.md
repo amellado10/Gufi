@@ -76,3 +76,9 @@ Verify those once a development Supabase project is connected.
   that re-check the role. Issued invoices are locked by a trigger. The client link
   (`get_shared_invoice`) returns public fields only (never internal notes), only for issued or
   void invoices whose link is on (`tests/db/invoices.test.ts`).
+- Background job: the only app code that uses `SUPABASE_SECRET_KEY` (bypasses RLS) is the daily
+  Shopify job (`src/lib/supabase/service.ts`, server-only), reachable only from Vercel Cron with
+  `CRON_SECRET` (constant-time check, ≥32 characters) or an admin's "Refresh now". It writes public
+  Shopify data and per-workspace matches/briefings; it never reads financial data and sends Claude
+  store profiles only (no contacts or money). Shopify tables: updates/job runs read-only for members;
+  store profiles follow client visibility; matches admin/PM only (`tests/db/shopify.test.ts`).

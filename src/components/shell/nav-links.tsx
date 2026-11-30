@@ -32,13 +32,13 @@ const NAV: Item[] = [
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/finance", label: "Finance", icon: Wallet, roles: ["admin", "finance"] },
   { href: "/invoices", label: "Invoices", icon: ReceiptText, roles: ["admin", "finance"] },
+  { href: "/shopify", label: "Shopify intelligence", icon: ShoppingBag, roles: ["admin", "project_manager", "team"] },
   { href: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },
 ];
 
 // On the roadmap (AGENTS.md §9). Shown as plain text with a "Planned" tag: never as links.
 const PLANNED: Item[] = [
     { href: "#marketing", label: "Marketing", icon: Megaphone, roles: ["admin", "marketing"] },
-  { href: "#shopify", label: "Shopify intelligence", icon: ShoppingBag, roles: ["admin", "project_manager", "team"] },
 ];
 
 const visible = (items: Item[], role: Role) => items.filter((i) => !i.roles || i.roles.includes(role));

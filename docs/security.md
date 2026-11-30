@@ -51,6 +51,10 @@ Verify those once a development Supabase project is connected.
 
 - Sign-in errors don't reveal whether an email has an account; emailed sign-in links are only
   sent to existing users.
+- Invite links sent by hand (`npm run invite -- --link`) open `/auth/accept`, which only verifies
+  the one-time token on a button press (POST), so link previews and scanners can't use it up. Only
+  `invite` and `recovery` tokens are accepted there; the page is `noindex` with no referrer
+  (`src/lib/accept-link.ts`, `tests/unit/accept-link.test.ts`).
 - `?next=` redirects are limited to paths inside the app (`src/lib/safe-redirect.ts`).
 - Client websites are normalized to `http(s)` URLs before being rendered as links.
 - Database errors are mapped to friendly messages; raw errors aren't sent to the browser.

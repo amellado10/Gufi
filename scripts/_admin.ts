@@ -30,20 +30,37 @@ export function parseRole(value: string | undefined): Role {
   return value;
 }
 
-// Find an auth user by email, or invite them (Supabase sends the invitation email).
-export async function inviteOrFind(supabase: SupabaseClient<Database>, email: string, fullName?: string): Promise<{ id: string; invited: boolean }> {
+// The app's public URL for links (--site), not .env.local's NEXT_PUBLIC_SITE_URL, which is localhost
+// on a developer machine.
+export function siteArg(): string {
+  const site = (arg("site") ?? "https://os.gufi.io").replace(/\/$/, "");
+  if (!/^https?:\/\/[^/]+$/.test(site)) {
+    console.error("--site must be an origin like https://os.gufi.io");
+    process.exit(1);
+  }
+  return site;
+}
+
+export async function findUser(supabase: SupabaseClient<Database>, email: string) {
   const normalized = email.trim().toLowerCase();
   for (let page = 1; page < 50; page++) {
     const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 200 });
     if (error) throw error;
     const found = data.users.find((u) => u.email?.toLowerCase() === normalized);
-    if (found) return { id: found.id, invited: false };
+    if (found) return found;
     if (data.users.length < 200) break;
   }
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return null;
+}
+
+// Find an auth user by email, or invite them (Supabase sends the invitation email).
+export async function inviteOrFind(supabase: SupabaseClient<Database>, email: string, fullName?: string, site = siteArg()): Promise<{ id: string; invited: boolean }> {
+  const normalized = email.trim().toLowerCase();
+  const found = await findUser(supabase, normalized);
+  if (found) return { id: found.id, invited: false };
   const { data, error } = await supabase.auth.admin.inviteUserByEmail(normalized, {
     data: fullName ? { full_name: fullName } : undefined,
-    redirectTo: `${siteUrl}/auth/set-password`,
+    redirectTo: `${site}/auth/set-password`,
   });
   if (error) throw error;
   return { id: data.user.id, invited: true };

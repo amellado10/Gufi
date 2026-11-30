@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/env";
 import { safeNextPath } from "@/lib/safe-redirect";
 import type { FormState } from "@/components/ui/form";
+import { acceptLinkInput } from "@/lib/accept-link";
 
 const email = z.string().trim().toLowerCase().email("Enter a valid email address.");
 
@@ -81,6 +82,16 @@ export async function setPassword(_prev: FormState, form: FormData): Promise<For
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return { message: error.message };
   redirect("/");
+}
+
+// The "Join Güfi OS" button on /auth/accept: only now is the one-time token used up.
+export async function acceptLink(_prev: FormState, form: FormData): Promise<FormState> {
+  const parsed = acceptLinkInput.safeParse({ token_hash: form.get("token_hash"), type: form.get("type") });
+  if (!parsed.success) redirect("/sign-in?error=link");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp(parsed.data);
+  if (error) redirect("/sign-in?error=link");
+  redirect("/auth/set-password");
 }
 
 export async function signOut() {

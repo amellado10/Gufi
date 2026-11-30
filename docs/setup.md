@@ -58,6 +58,23 @@ Invite more people (or change someone's role):
 npm run invite -- --org gufi --email designer@gufi.io --role team --name "Name" --title "Designer"
 ```
 
+### Invite by link (no email)
+
+Until custom SMTP is set up, Supabase's built-in sender only reaches your Supabase team and a few
+emails per hour. Instead, print a personal link and send it yourself (WhatsApp, Slack…):
+
+```bash
+npm run invite -- --org gufi --email person@gufi.io --role admin --name "Name" --link [--link-partner]
+```
+
+- The link opens `https://os.gufi.io/auth/accept`, a "Join Güfi OS" page. Nothing is used up until
+  the person presses the button, so WhatsApp previews and link scanners can't spend it.
+- It expires per Supabase's email link expiry (Authentication → Email, default 1 hour), so send it
+  right away. Re-run the same command for a fresh link (someone who already has an account gets a
+  "set your password" link instead).
+- `--link-partner` links the person's partner record (same email) to the new account.
+- `--site` overrides the app URL in links (default `https://os.gufi.io`).
+
 Roles: `admin`, `project_manager`, `team` (design & development), `finance`, `marketing`.
 See [security.md](security.md) for what each can see.
 
